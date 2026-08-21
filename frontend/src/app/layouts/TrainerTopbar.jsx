@@ -92,10 +92,16 @@ const PATH_METADATA = {
   },
 };
 
+import { useAuth } from "@/shared/context/AuthContext";
+
 export default function TrainerTopbar() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { currentUser, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
+
+  const trainerName = currentUser?.name || "Lead Instructor";
+  const trainerEmail = currentUser?.email || "trainer@xebia.com";
 
   // Search states
   const [searchFocused, setSearchFocused] = useState(false);
@@ -490,8 +496,8 @@ export default function TrainerTopbar() {
             className="w-52 rounded-xl shadow-lg border border-slate-200 p-1"
           >
             <div className="px-3 py-2.5">
-              <p className="text-[13px] font-bold text-slate-800">Lead Instructor</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">instructor@xebia.com</p>
+              <p className="text-[13px] font-bold text-slate-800">{trainerName}</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">{trainerEmail}</p>
             </div>
             <DropdownMenuSeparator className="bg-slate-100" />
 
@@ -519,7 +525,7 @@ export default function TrainerTopbar() {
             <DropdownMenuSeparator className="bg-slate-100" />
 
             <DropdownMenuItem asChild className="focus:bg-rose-50 focus:text-rose-600 rounded-lg cursor-pointer">
-              <Link to="/login" className="flex items-center gap-2.5 px-3 py-2 text-[12.5px] font-medium w-full text-slate-700 hover:text-rose-600">
+              <Link to="/login" onClick={logout} className="flex items-center gap-2.5 px-3 py-2 text-[12.5px] font-medium w-full text-slate-700 hover:text-rose-600">
                 <LogOut size={14} className="text-rose-500" />
                 Logout
               </Link>

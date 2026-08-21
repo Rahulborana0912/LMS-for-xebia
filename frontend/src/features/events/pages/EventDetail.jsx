@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, Calendar, MapPin, Users, Timer, CheckCircle, Info, ChevronRight } from "lucide-react";
 import AppLayout from "@/app/layouts/AppLayout";
 import eventService from "../services/eventService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 
 export default function EventDetail() {
   const { id } = useParams();
@@ -10,13 +11,14 @@ export default function EventDetail() {
   const location = useLocation();
   const isTrainer = location.pathname.startsWith("/trainer");
 
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
+
   const [event, setEvent] = useState(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [loading, setLoading] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [toast, setToast] = useState(null);
-
-  const studentId = "s4"; // Active student
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });

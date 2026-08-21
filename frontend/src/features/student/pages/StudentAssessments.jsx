@@ -41,14 +41,17 @@ import {
 } from "@/shared/components/ui/table";
 
 import api from "@/shared/services/api";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 
 export default function StudentAssessments() {
   const navigate = useNavigate();
-  const studentId = "s4"; // Active student: Jane Doe
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
 
   const [loading, setLoading] = useState(true);
   const [assignments, setAssignments] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
+  const [assessments, setAssessments] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
@@ -59,6 +62,11 @@ export default function StudentAssessments() {
   const itemsPerPage = 6;
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterType, filterStatus]);
 
   useEffect(() => {
     setLoading(true);
@@ -76,10 +84,11 @@ export default function StudentAssessments() {
           const pageData = res.data.data;
           setAssignments(pageData.content || []);
           setQuizzes([]);
+          setAssessments([]);
           setTotalPages(pageData.totalPages || 1);
           setTotalElements(pageData.totalElements || 0);
         }
-      }).catch(() => {})
+      }).catch(err => console.error("[StudentAssignments] Error loading assignments:", err))
         .finally(() => setLoading(false));
     } else if (filterType === "Quiz") {
       api.get("/quizzes/paginated", {
@@ -95,29 +104,55 @@ export default function StudentAssessments() {
           const pageData = res.data.data;
           setQuizzes(pageData.content || []);
           setAssignments([]);
+          setAssessments([]);
           setTotalPages(pageData.totalPages || 1);
           setTotalElements(pageData.totalElements || 0);
         }
-      }).catch(() => {})
+      }).catch(err => console.error("[StudentQuizzes] Error loading quizzes:", err))
+        .finally(() => setLoading(false));
+    } else if (filterType === "Assessment") {
+      api.get("/assessments/paginated", {
+        params: {
+          studentId,
+          q: searchQuery,
+          status: filterStatus,
+          page: currentPage - 1,
+          size: itemsPerPage
+        }
+      }).then(res => {
+        if (res.data && res.data.data) {
+          const pageData = res.data.data;
+          setAssessments(pageData.content || []);
+          setAssignments([]);
+          setQuizzes([]);
+          setTotalPages(pageData.totalPages || 1);
+          setTotalElements(pageData.totalElements || 0);
+        }
+      }).catch(err => console.error("[StudentAssessments] Error loading assessments:", err))
         .finally(() => setLoading(false));
     } else {
-      // All - fetch both, merge and simulate pagination
+      // All - fetch assignments, quizzes, and assessments
       Promise.all([
         api.get("/assignments/paginated", {
           params: { studentId, q: searchQuery, status: filterStatus, page: 0, size: 100 }
-        }),
+        }).catch(err => { console.error("[StudentAssessments] Error loading assignments:", err); return { data: { data: { content: [] } } }; }),
         api.get("/quizzes/paginated", {
           params: { studentId, q: searchQuery, status: filterStatus, page: 0, size: 100 }
-        })
-      ]).then(([assRes, quizRes]) => {
+        }).catch(err => { console.error("[StudentAssessments] Error loading quizzes:", err); return { data: { data: { content: [] } } }; }),
+        api.get("/assessments/paginated", {
+          params: { studentId, q: searchQuery, status: filterStatus, page: 0, size: 100 }
+        }).catch(err => { console.error("[StudentAssessments] Error loading assessments:", err); return { data: { data: { content: [] } } }; })
+      ]).then(([assRes, quizRes, assessRes]) => {
         const assList = assRes.data?.data?.content || [];
         const quizList = quizRes.data?.data?.content || [];
+        const assessList = assessRes.data?.data?.content || [];
         setAssignments(assList);
         setQuizzes(quizList);
-        const mergedLen = assList.length + quizList.length;
+        setAssessments(assessList);
+        const mergedLen = assList.length + quizList.length + assessList.length;
         setTotalPages(Math.ceil(mergedLen / itemsPerPage) || 1);
         setTotalElements(mergedLen);
-      }).catch(() => {})
+      }).catch(err => console.error("[StudentAssessments] Promise.all error:", err))
         .finally(() => setLoading(false));
     }
   }, [searchQuery, filterType, filterStatus, currentPage]);
@@ -157,8 +192,23 @@ export default function StudentAssessments() {
       });
     });
 
+    // Map Assessments
+    assessments.forEach((a) => {
+      list.push({
+        id: a.id,
+        title: a.name,
+        course: a.course,
+        type: "Assessment",
+        dueDate: a.dueDate || "No Limit",
+        status: a.displayStatus || (a.status === "Active" ? "Pending" : a.status),
+        score: a.score !== undefined && a.score !== null ? a.score : null,
+        maxMarks: a.questions ? a.questions * 5 : 100,
+        rawItem: a,
+      });
+    });
+
     return list;
-  }, [assignments, quizzes]);
+  }, [assignments, quizzes, assessments]);
 
   // Compute unified statistics
   const stats = useMemo(() => {
@@ -228,7 +278,7 @@ export default function StudentAssessments() {
       } else {
         navigate(`/student/quizzes/${item.id}/play`);
       }
-    } else {
+    } else if (item.type === "Assignment") {
       if (item.status === "Pending") {
         navigate(`/student/assignments/${item.id}`);
       } else if (item.status === "Needs Revision") {
@@ -237,6 +287,10 @@ export default function StudentAssessments() {
         navigate(`/student/assignments/${item.id}/result`);
       } else {
         navigate(`/student/assignments/${item.id}`);
+      }
+    } else {
+      if (item.course) {
+        navigate(`/student/courses`);
       }
     }
   };
@@ -272,6 +326,7 @@ export default function StudentAssessments() {
               <SelectItem value="All">All Types</SelectItem>
               <SelectItem value="Assignment">Assignments</SelectItem>
               <SelectItem value="Quiz">Quizzes</SelectItem>
+              <SelectItem value="Assessment">Assessments</SelectItem>
             </SelectContent>
           </Select>
 
@@ -425,10 +480,16 @@ export default function StudentAssessments() {
                     {/* Type Column */}
                     <TableCell className="py-4">
                       <Badge className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider border bg-white ${
-                        item.type === "Quiz" ? "text-purple-600 border-purple-200" : "text-blue-600 border-blue-200"
+                        item.type === "Quiz"
+                          ? "text-purple-600 border-purple-200"
+                          : item.type === "Assessment"
+                          ? "text-emerald-600 border-emerald-200"
+                          : "text-blue-600 border-blue-200"
                       }`}>
                         {item.type === "Quiz" ? (
                           <HelpCircle size={10} className="shrink-0" />
+                        ) : item.type === "Assessment" ? (
+                          <Award size={10} className="shrink-0" />
                         ) : (
                           <FileText size={10} className="shrink-0" />
                         )}
@@ -483,6 +544,23 @@ export default function StudentAssessments() {
                             className="h-8 px-3 bg-[#6C1D5F] hover:bg-[#4A1E47] text-white text-[11px] font-bold rounded-lg transition-colors flex items-center gap-1 ml-auto cursor-pointer"
                           >
                             <Play size={11} className="fill-white" /> Start Quiz
+                          </Button>
+                        )
+                      ) : item.type === "Assessment" ? (
+                        item.status === "Completed" || item.status === "Reviewed" ? (
+                          <Button
+                            onClick={() => handleAction(item)}
+                            variant="outline"
+                            className="h-8 px-3 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold rounded-lg transition-colors flex items-center gap-1 ml-auto cursor-pointer"
+                          >
+                            <Eye size={12} /> Review
+                          </Button>
+                        ) : (
+                          <Button
+                            onClick={() => handleAction(item)}
+                            className="h-8 px-3 bg-[#6C1D5F] hover:bg-[#4A1E47] text-white text-[11px] font-bold rounded-lg transition-colors flex items-center gap-1 ml-auto cursor-pointer"
+                          >
+                            <Award size={11} className="text-white" /> View Course
                           </Button>
                         )
                       ) : (

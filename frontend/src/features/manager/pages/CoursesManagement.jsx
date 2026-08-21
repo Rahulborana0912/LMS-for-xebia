@@ -29,7 +29,7 @@ export default function CoursesManagement() {
           ]
         })));
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[CoursesManagement] Failed to load courses:", err));
   }, []);
 
   return (

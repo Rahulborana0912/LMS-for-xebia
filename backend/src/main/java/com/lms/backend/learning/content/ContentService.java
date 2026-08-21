@@ -52,6 +52,12 @@ public class ContentService {
                 .collect(Collectors.toList());
     }
 
+    public ContentResponse getContentById(Long id) {
+        Content content = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Content not found with ID: " + id));
+        return mapper.toResponse(content);
+    }
+
     @Transactional
     public ContentResponse createContent(ContentRequest request) {
 

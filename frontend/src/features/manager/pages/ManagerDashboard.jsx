@@ -1,8 +1,32 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PlayCircle, Users, CheckCircle, Clock, AlertTriangle, Calendar, Award, ChevronRight, AlertCircle, Plus, Bell, HelpCircle, Layers } from "lucide-react";
+import api from "@/shared/services/api";
+import { useAuth } from "@/shared/context/AuthContext";
 
 export default function ManagerDashboard() {
+  const { currentUser } = useAuth();
   const [timePeriod, setTimePeriod] = useState("Real-time");
+  const [stats, setStats] = useState(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    const fetchDashboardStats = async () => {
+      try {
+        setLoadingStats(true);
+        const res = await api.get("/dashboard/stats");
+        if (res.data && res.data.data) {
+          setStats(res.data.data);
+        }
+      } catch (err) {
+        console.error("[ManagerDashboard] Failed to fetch live dashboard stats:", err);
+      } finally {
+        setLoadingStats(false);
+      }
+    };
+    fetchDashboardStats();
+  }, []);
+
+  const managerName = currentUser?.name || "Manager";
 
   return (
     <div className="space-y-6">
@@ -15,7 +39,7 @@ export default function ManagerDashboard() {
             <span className="text-primary font-semibold">Dashboard</span>
           </nav>
           <h2 className="text-[26px] font-bold text-primary tracking-tight leading-snug">Manager Overview</h2>
-          <p className="text-[13px] text-slate-550 opacity-90">Welcome back, Manager. Here's what's happening today.</p>
+          <p className="text-[13px] text-slate-550 opacity-90">Welcome back, {managerName}. Here's what's happening today.</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex bg-slate-100 rounded-lg p-0.5 border border-slate-200">
@@ -51,10 +75,12 @@ export default function ManagerDashboard() {
             <div className="p-2 bg-slate-100 text-primary rounded-lg group-hover:scale-110 transition-transform">
               <PlayCircle size={18} />
             </div>
-            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">+12%</span>
+            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Live</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Active Courses</p>
-          <h3 className="text-[21px] font-bold text-slate-900 mt-1">142</h3>
+          <h3 className="text-[21px] font-bold text-slate-900 mt-1">
+            {loadingStats ? "..." : (stats?.totalCourses ?? "--")}
+          </h3>
         </div>
 
         {/* KPI 2 */}
@@ -63,10 +89,12 @@ export default function ManagerDashboard() {
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover:scale-110 transition-transform">
               <Users size={18} />
             </div>
-            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">+8%</span>
+            <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Live</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Total Learners</p>
-          <h3 className="text-[21px] font-bold text-slate-900 mt-1">12.5k</h3>
+          <h3 className="text-[21px] font-bold text-slate-900 mt-1">
+            {loadingStats ? "..." : (stats?.totalStudents ?? "--")}
+          </h3>
         </div>
 
         {/* KPI 3 */}
@@ -75,10 +103,10 @@ export default function ManagerDashboard() {
             <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover:scale-110 transition-transform">
               <CheckCircle size={18} />
             </div>
-            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">84% avg</span>
+            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">N/A</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Completion Rate</p>
-          <h3 className="text-[21px] font-bold text-slate-900 mt-1">76%</h3>
+          <h3 className="text-[21px] font-bold text-slate-900 mt-1">--</h3>
         </div>
 
         {/* KPI 4 */}
@@ -87,10 +115,12 @@ export default function ManagerDashboard() {
             <div className="p-2 bg-red-50 text-red-600 rounded-lg group-hover:scale-110 transition-transform">
               <Clock size={18} />
             </div>
-            <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">Urgent</span>
+            <span className="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">Live</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Pending Approvals</p>
-          <h3 className="text-[21px] font-bold text-red-600 mt-1">28</h3>
+          <h3 className="text-[21px] font-bold text-red-600 mt-1">
+            {loadingStats ? "..." : (stats?.pendingApprovals ?? 0)}
+          </h3>
         </div>
 
         {/* KPI 5 */}
@@ -99,10 +129,12 @@ export default function ManagerDashboard() {
             <div className="p-2 bg-amber-50 text-amber-600 rounded-lg group-hover:scale-110 transition-transform">
               <Award size={18} />
             </div>
-            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">98% cap</span>
+            <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">Live</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Active Trainers</p>
-          <h3 className="text-[21px] font-bold text-slate-900 mt-1">42</h3>
+          <h3 className="text-[21px] font-bold text-slate-900 mt-1">
+            {loadingStats ? "..." : (stats?.totalInstructors ?? "--")}
+          </h3>
         </div>
 
         {/* KPI 6 */}
@@ -114,7 +146,9 @@ export default function ManagerDashboard() {
             <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Live</span>
           </div>
           <p className="text-[12px] text-slate-500 font-medium">Running Batches</p>
-          <h3 className="text-[21px] font-bold text-slate-900 mt-1">15</h3>
+          <h3 className="text-[21px] font-bold text-slate-900 mt-1">
+            {loadingStats ? "..." : (stats?.totalBatches ?? "--")}
+          </h3>
         </div>
       </div>
 

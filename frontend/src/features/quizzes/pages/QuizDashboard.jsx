@@ -67,7 +67,7 @@ export default function QuizDashboard() {
         });
         setAvgScorePercent(data.avgScorePercent || "78%");
       }
-    }).catch(() => { });
+    }).catch(err => console.error("[QuizDashboard] Failed to load quiz stats:", err));
     assignmentService.getCourses().then(data => setCourses(data || [])).catch(() => setCourses([]));
     assignmentService.getBatches().then(data => setBatches(data || [])).catch(() => setBatches([]));
   }, []);

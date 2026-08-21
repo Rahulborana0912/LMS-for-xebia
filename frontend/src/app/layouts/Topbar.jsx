@@ -111,16 +111,19 @@ function getBreadcrumb(pathname) {
   return label ? label[1] : "Page";
 }
 
+import { useAuth } from "@/shared/context/AuthContext";
+
 export default function Topbar() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { currentUser, logout } = useAuth();
   const isManager = location.pathname.startsWith("/manager");
   const profileLink = isManager ? "/manager/profile" : "/admin/profile";
   const pageLabel = getBreadcrumb(location.pathname);
 
-  const userName = isManager ? "Manager" : "Admin";
-  const userRole = isManager ? "Manager Console" : "Super Admin";
-  const userEmail = isManager ? "manager@xebia.com" : "admin@xebia.com";
+  const userName = currentUser?.name || (isManager ? "Manager" : "Admin");
+  const userRole = currentUser?.role || (isManager ? "Manager Console" : "Super Admin");
+  const userEmail = currentUser?.email || (isManager ? "manager@xebia.com" : "admin@xebia.com");
   const settingsLink = isManager ? "/manager/settings" : "/settings";
 
   // Search states
@@ -545,6 +548,7 @@ export default function Topbar() {
             >
               <Link
                 to="/login"
+                onClick={logout}
                 className="flex items-center gap-2.5 px-3 py-2 text-[12.5px] font-medium w-full text-slate-700 hover:text-rose-600"
               >
                 <LogOut size={14} className="text-rose-500" />

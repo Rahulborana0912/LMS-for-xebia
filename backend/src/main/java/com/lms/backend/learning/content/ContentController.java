@@ -50,6 +50,16 @@ public class ContentController {
                         HttpStatus.OK.value()));
     }
 
+    @Operation(summary = "Get content by ID")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ContentResponse>> getContentById(@PathVariable @NonNull Long id) {
+        return ResponseEntity.ok(
+                ResponseBuilder.success(
+                        "Content fetched successfully",
+                        service.getContentById(id),
+                        HttpStatus.OK.value()));
+    }
+
     @Operation(summary = "Create content")
     @PostMapping
     public ResponseEntity<ApiResponse<ContentResponse>> createContent(

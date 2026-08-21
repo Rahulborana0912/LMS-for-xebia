@@ -17,7 +17,7 @@ export default function BatchManagement() {
       if (res && res.data) {
         setStats(res.data);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[BatchManagement] Failed to load batch stats:", err));
   }, [showCreateModal]);
 
   useEffect(() => {

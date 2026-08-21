@@ -19,7 +19,7 @@ export default function TrainersManagement() {
       if (response.data && response.data.data) {
         setStats(response.data.data);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[TrainersManagement] Failed to load trainer stats:", err));
   }, [showAddModal]);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function TrainersManagement() {
         setTotalElements(pageData.totalElements || 0);
         setTrainers(pageData.content || []);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[TrainersManagement] Failed to load trainers:", err));
   }, [searchQuery, statusFilter, currentPage, showAddModal]);
 
   const [newTrainer, setNewTrainer] = useState({ name: "", email: "", role: "", dept: "", courses: 1, learners: 0, rating: 5.0, status: "Active" });
@@ -63,7 +63,7 @@ export default function TrainersManagement() {
     api.post("/trainers", trainerData).then(() => {
       setShowAddModal(false);
       setNewTrainer({ name: "", email: "", role: "", dept: "", courses: 1, learners: 0, rating: 5.0, status: "Active" });
-    }).catch(() => {});
+    }).catch(err => console.error("[TrainersManagement] Failed to add trainer:", err));
   };
 
   return (

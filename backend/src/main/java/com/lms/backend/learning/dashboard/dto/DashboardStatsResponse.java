@@ -19,6 +19,8 @@ public class DashboardStatsResponse {
     private long totalStudents;
     private long totalEnrollments;
     private long totalInstructors;
+    private long totalBatches;
+    private long pendingApprovals;
 
     // getters setters
 }

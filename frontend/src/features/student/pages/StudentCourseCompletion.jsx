@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "@/shared/context/AuthContext";
 import {
   Download,
   Plus,
@@ -145,6 +146,8 @@ function CompletionRing() {
 export default function StudentCourseCompletion() {
   const { courseId } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const studentName = currentUser?.name || "Student";
 
   const stats = [
     { icon: Clock, value: "48", label: "Hours Learned" },
@@ -163,7 +166,7 @@ export default function StudentCourseCompletion() {
       {/* ── Congratulations Header ─────────────────────────────── */}
       <div className="text-center space-y-3 relative z-10">
         <h1 className="text-3xl md:text-4xl font-black text-[#6C1D5F] tracking-tight">
-          Congratulations, Alex!
+          Congratulations, {studentName}!
         </h1>
         <p className="text-xl md:text-2xl font-bold text-slate-800">
           You've Mastered Full Stack Development
@@ -199,7 +202,7 @@ export default function StudentCourseCompletion() {
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#01AC9F]">
             CERTIFICATE OF EXCELLENCE
           </p>
-          <h2 className="text-2xl md:text-3xl font-bold text-slate-800">Alex Johnson</h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-800">{studentName}</h2>
           <div className="w-16 h-px bg-slate-200 mx-auto" />
           <p className="text-[13px] text-slate-500 leading-relaxed max-w-[400px] mx-auto">
             has successfully completed the extensive curriculum for

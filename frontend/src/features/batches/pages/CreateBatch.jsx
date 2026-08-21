@@ -64,7 +64,7 @@ export default function CreateBatch() {
           setInstructor(batch.instructor || "");
           setSelectedStudentIds(batch.studentIds || []);
         }
-      }).catch(() => {});
+      }).catch(err => console.error("[CreateBatch] Failed to load batch details:", err));
     }
   }, [isEdit, editId]);
 

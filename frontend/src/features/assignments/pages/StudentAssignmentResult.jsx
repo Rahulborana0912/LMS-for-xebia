@@ -7,16 +7,17 @@ import Breadcrumbs from "../components/Breadcrumbs";
 import FileCard from "../components/FileCard";
 import ResultSummaryCard from "../components/ResultSummaryCard";
 import EvaluatorFeedbackCard from "../components/EvaluatorFeedbackCard";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import ScoreGauge from "../components/ScoreGauge";
 
 export default function StudentAssignmentResult() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
   const [assignment, setAssignment] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const studentId = "s4";
 
   useEffect(() => {
     Promise.all([

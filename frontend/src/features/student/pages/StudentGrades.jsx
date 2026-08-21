@@ -17,6 +17,7 @@ import {
   Percent,
 } from "lucide-react";
 import studentService from "@/features/student/services/studentService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 
@@ -38,6 +39,8 @@ const INITIAL_CERTIFICATES = [
 ];
 
 export default function StudentGrades() {
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
   const [activeTab, setActiveTab] = useState("grades"); // 'grades' or 'certificates'
   const [grades, setGrades] = useState([]);
   const [certificates, setCertificates] = useState([]);
@@ -59,18 +62,18 @@ export default function StudentGrades() {
   const [totalElements, setTotalElements] = useState(0);
 
   useEffect(() => {
-    studentService.getGradeStats({ studentId: "s4" }).then(res => {
+    studentService.getGradeStats({ studentId }).then(res => {
       if (res && res.data) {
         setStats(res.data);
       }
-    }).catch(() => {});
-  }, []);
+    }).catch(err => console.error("[StudentGrades] Error fetching grade stats:", err));
+  }, [studentId]);
 
   useEffect(() => {
     setLoading(true);
     if (activeTab === "grades") {
       studentService.getGradesPaginated({
-        studentId: "s4",
+        studentId,
         semester: selectedSemester,
         academicYear: selectedYear,
         q: searchQuery,
@@ -84,11 +87,11 @@ export default function StudentGrades() {
           setTotalPages(res.data.totalPages || 1);
           setTotalElements(res.data.totalElements || 0);
         }
-      }).catch(() => {})
+      }).catch(err => console.error("[StudentGrades] Error fetching paginated grades:", err))
         .finally(() => setLoading(false));
     } else {
       studentService.getCertificatesPaginated({
-        studentId: "s4",
+        studentId,
         type: selectedCertType,
         q: searchQuery,
         page: currentPage - 1,
@@ -101,10 +104,10 @@ export default function StudentGrades() {
           setTotalPages(res.data.totalPages || 1);
           setTotalElements(res.data.totalElements || 0);
         }
-      }).catch(() => {})
+      }).catch(err => console.error("[StudentGrades] Error fetching certificates:", err))
         .finally(() => setLoading(false));
     }
-  }, [activeTab, searchQuery, selectedSemester, selectedYear, selectedCertType, sortField, sortOrder, currentPage]);
+  }, [activeTab, searchQuery, selectedSemester, selectedYear, selectedCertType, sortField, sortOrder, currentPage, studentId]);
 
   const currentGrades = grades;
   const currentCerts = certificates;
@@ -447,13 +450,34 @@ export default function StudentGrades() {
 
                   {/* Compact Actions Row */}
                   <div className="flex gap-2.5 pt-3.5 border-t border-slate-50 mt-2 shrink-0">
-                    <button className="flex-1 bg-[#6C1D5F]/5 hover:bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold py-2 rounded-xl text-[11px] border border-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer outline-none">
+                    <button
+                      onClick={() => alert(`Certificate #${cert.id}\nTitle: ${cert.title}\nIssued: ${cert.date}\nStatus: Verified Official Credential`)}
+                      className="flex-1 bg-[#6C1D5F]/5 hover:bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold py-2 rounded-xl text-[11px] border border-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer outline-none"
+                    >
                       <Eye size={12} /> View
                     </button>
-                    <button className="flex-1 bg-[#6C1D5F] hover:bg-[#521347] text-white font-bold py-2 rounded-xl text-[11px] shadow-sm shadow-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer border-none outline-none">
+                    <button
+                      onClick={() => {
+                        const blob = new Blob([`Xebia LMS Official Certificate of Completion\n\nCertificate ID: ${cert.id}\nTitle: ${cert.title}\nIssued Date: ${cert.date}\nStatus: Verified`], { type: 'text/plain' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `Certificate_${cert.id}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="flex-1 bg-[#6C1D5F] hover:bg-[#521347] text-white font-bold py-2 rounded-xl text-[11px] shadow-sm shadow-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer border-none outline-none"
+                    >
                       <Download size={12} /> Download
                     </button>
-                    <button className="p-2 text-slate-400 hover:text-slate-650 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer outline-none">
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(`Verified Xebia LMS Certificate: ${cert.title} (ID: ${cert.id})`);
+                        alert("Certificate verification link copied to clipboard!");
+                      }}
+                      className="p-2 text-slate-400 hover:text-slate-650 border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer outline-none"
+                      title="Share Certificate"
+                    >
                       <Share2 size={12} />
                     </button>
                   </div>

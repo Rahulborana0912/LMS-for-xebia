@@ -13,6 +13,10 @@ import com.lms.backend.learning.dashboard.dto.DashboardStatsResponse;
 import com.lms.backend.learning.dashboard.dto.EnrollmentAnalyticsResponse;
 import com.lms.backend.learning.module.ModuleRepository;
 import com.lms.backend.learning.submodule.SubModuleRepository;
+import com.lms.backend.student.StudentRepository;
+import com.lms.backend.trainer.TrainerRepository;
+import com.lms.backend.batch.BatchRepository;
+import com.lms.backend.approval.ApprovalRequestRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +33,11 @@ public class DashboardService {
     private final ContentRepository contentRepository;
     private final CourseMapper courseMapper;
 
+    private final StudentRepository studentRepository;
+    private final TrainerRepository trainerRepository;
+    private final BatchRepository batchRepository;
+    private final ApprovalRequestRepository approvalRequestRepository;
+
     public DashboardStatsResponse getDashboardStats() {
 
         DashboardStatsResponse response = new DashboardStatsResponse();
@@ -38,9 +47,11 @@ public class DashboardService {
         response.setTotalModules(moduleRepository.count());
         response.setTotalSubmodules(submoduleRepository.count());
         response.setTotalContents(contentRepository.count());
-        response.setTotalStudents(0);
-        response.setTotalEnrollments(0);
-        response.setTotalInstructors(0);
+        response.setTotalStudents(studentRepository.count());
+        response.setTotalEnrollments(studentRepository.count());
+        response.setTotalInstructors(trainerRepository.count());
+        response.setTotalBatches(batchRepository.count());
+        response.setPendingApprovals(approvalRequestRepository.count());
 
         return response;
     }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import assignmentService from "../services/assignmentService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import { AlertTriangle } from "lucide-react";
 
 import Toast from "../components/Toast";
@@ -13,6 +14,8 @@ import SubmissionUploadForm from "../components/SubmissionUploadForm";
 export default function StudentAssignmentDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
   const [assignment, setAssignment] = useState(null);
   
   const [toast, setToast] = useState(null);
@@ -82,7 +85,7 @@ export default function StudentAssignmentDetails() {
       studentNote: notes
     };
 
-    await assignmentService.submitAssignment("s4", payload);
+    await assignmentService.submitAssignment(studentId, payload);
     setToast("Assignment submitted successfully!");
     
     setTimeout(() => {

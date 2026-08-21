@@ -111,12 +111,22 @@ public class EventService {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID: " + eventId));
 
-        if (LocalDateTime.now().isAfter(event.getRegistrationDeadline())) {
+        if (event.getRegistrationDeadline() != null && LocalDateTime.now().isAfter(event.getRegistrationDeadline())) {
             throw new BadRequestException("Registration deadline has passed");
         }
 
         if (eventRegistrationRepository.existsByEventIdAndStudentId(eventId, studentId)) {
-            throw new ResourceAlreadyExistsException("Student is already registered for this event");
+            return eventRegistrationRepository.findByEventId(eventId).stream()
+                    .filter(r -> r.getStudentId().equalsIgnoreCase(studentId))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        EventRegistration reg = new EventRegistration();
+                        reg.setId("er_" + System.currentTimeMillis());
+                        reg.setEventId(eventId);
+                        reg.setStudentId(studentId);
+                        reg.setRegisteredAt(LocalDateTime.now());
+                        return reg;
+                    });
         }
 
         EventRegistration registration = new EventRegistration();
@@ -125,7 +135,20 @@ public class EventService {
         registration.setStudentId(studentId);
         registration.setRegisteredAt(LocalDateTime.now());
 
-        return eventRegistrationRepository.save(registration);
+        EventRegistration saved = eventRegistrationRepository.save(registration);
+        try {
+            notificationService.createNotification(
+                studentId,
+                "student",
+                "community",
+                "MessageSquare",
+                "Event Registration Confirmed: " + event.getTitle(),
+                "You are registered for " + event.getTitle() + ". See you on " + (event.getTimelineStart() != null ? event.getTimelineStart().toString() : "the event date") + "!"
+            );
+        } catch (Exception e) {
+            // Suppress exception
+        }
+        return saved;
     }
 
     public List<EventRegistrationDto> getRegistrationsForEvent(String eventId) {

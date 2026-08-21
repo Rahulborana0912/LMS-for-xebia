@@ -21,7 +21,7 @@ export default function CategoriesManagement() {
           image: c.imageUrl || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=400&fit=crop"
         })));
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[CategoriesManagement] Failed to load categories:", err));
   };
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function CategoriesManagement() {
     categoryService.updateCategory(editingCategory.id, formData).then(() => {
       loadCategories();
       setEditingCategory(null);
-    }).catch(() => {});
+    }).catch(err => console.error("[CategoriesManagement] Failed to save category:", err));
   };
 
   const filteredCategories = categories.filter(c =>

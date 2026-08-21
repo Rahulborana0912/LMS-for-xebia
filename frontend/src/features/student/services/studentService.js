@@ -9,6 +9,10 @@ const studentService = {
     const response = await api.get("/grades/stats", { ...config, params });
     return response.data;
   },
+  getAttendanceStats: async (studentId, config) => {
+    const response = await api.get(`/attendance/student/${studentId}/stats`, config);
+    return response.data;
+  },
   getCertificatesPaginated: async (params, config) => {
     const response = await api.get("/certificates", { ...config, params });
     return response.data;

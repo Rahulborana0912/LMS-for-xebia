@@ -18,7 +18,7 @@ export default function ApprovalCenter() {
       if (res.data && res.data.data) {
         setStats(res.data.data);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[ApprovalCenter] Failed to load approval stats:", err));
   };
 
   const fetchRequests = () => {
@@ -34,7 +34,7 @@ export default function ApprovalCenter() {
         setTotalPages(res.data.data.totalPages || 1);
         setTotalElements(res.data.data.totalElements || 0);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[ApprovalCenter] Failed to load approval requests:", err));
   };
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function ApprovalCenter() {
       fetchStats();
       fetchRequests();
       setSelectedRequest(null);
-    }).catch(() => {});
+    }).catch(err => console.error("[ApprovalCenter] Action error:", err));
   };
 
   const filteredRequests = requests;

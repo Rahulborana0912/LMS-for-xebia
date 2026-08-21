@@ -53,7 +53,7 @@ export default function StudentDownloads() {
         setCoursesList(res.data.uniqueCourses || []);
         setInstructorsList(res.data.uniqueInstructors || []);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[StudentDownloads] Failed to fetch resource stats:", err));
   }, []);
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function StudentDownloads() {
         setTotalPages(res.data.totalPages || 1);
         setTotalElements(res.data.totalElements || 0);
       }
-    }).catch(() => {})
+    }).catch(err => console.error("[StudentDownloads] Failed to fetch paginated resources:", err))
       .finally(() => setLoading(false));
   }, [searchQuery, selectedType, selectedCourse, selectedInstructor, sortField, sortOrder, currentPage]);
 
@@ -366,11 +366,26 @@ export default function StudentDownloads() {
                 {/* Footer action buttons */}
                 <div className="flex gap-2.5 pt-3.5 border-t border-slate-100 mt-2 shrink-0">
                   {res.previewSupported && (
-                    <button className="flex-1 bg-[#6C1D5F]/5 hover:bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold py-2 rounded-xl text-[11px] border border-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer outline-none">
+                    <button
+                      onClick={() => alert(`Live Previewing Resource:\n${res.title}\nFormat: ${res.fileType}\nSize: ${res.fileSize}\nInstructor: ${res.instructor}`)}
+                      className="flex-1 bg-[#6C1D5F]/5 hover:bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold py-2 rounded-xl text-[11px] border border-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer outline-none"
+                    >
                       <Eye size={12} /> Live Preview
                     </button>
                   )}
-                  <button className="flex-1 bg-[#6C1D5F] hover:bg-[#521347] text-white font-bold py-2 rounded-xl text-[11px] shadow-sm shadow-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer border-none outline-none">
+                  <button
+                    onClick={() => {
+                      const contentText = `Xebia LMS Resource File\n\nTitle: ${res.title}\nCourse: ${res.courseName}\nInstructor: ${res.instructor}\nDate: ${res.uploadDate}\n\nDescription:\n${res.description}`;
+                      const blob = new Blob([contentText], { type: 'text/plain' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${res.title.replace(/[^a-zA-Z0-9]/g, '_')}.${res.fileType ? res.fileType.toLowerCase() : 'txt'}`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="flex-1 bg-[#6C1D5F] hover:bg-[#521347] text-white font-bold py-2 rounded-xl text-[11px] shadow-sm shadow-[#6C1D5F]/10 flex items-center justify-center gap-1.5 cursor-pointer border-none outline-none"
+                  >
                     <Download size={12} /> Download file
                   </button>
                 </div>

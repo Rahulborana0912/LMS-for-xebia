@@ -22,17 +22,37 @@ public class AssessmentController {
 
     @GetMapping
     public ApiResponse<Page<Assessment>> getAssessments(
+            @RequestParam(required = false) String studentId,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "name") String sortBy,
             @RequestParam(defaultValue = "asc") String sortDir) {
 
+        if (studentId != null && !studentId.trim().isEmpty()) {
+            Pageable pageable = PageRequest.of(page, size);
+            return new ApiResponse<>(service.getAssessmentsForStudentPaginated(studentId, q, null, pageable));
+        }
+
         Sort sort = sortDir.equalsIgnoreCase("desc")
                 ? Sort.by(sortBy).descending()
                 : Sort.by(sortBy).ascending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
+        return new ApiResponse<>(service.getAssessmentsPaginated(q, pageable));
+    }
+
+    @GetMapping("/paginated")
+    public ApiResponse<Page<Assessment>> getAssessmentsPaginated(
+            @RequestParam(required = false) String studentId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        if (studentId != null && !studentId.trim().isEmpty()) {
+            return new ApiResponse<>(service.getAssessmentsForStudentPaginated(studentId, q, status, pageable));
+        }
         return new ApiResponse<>(service.getAssessmentsPaginated(q, pageable));
     }
 

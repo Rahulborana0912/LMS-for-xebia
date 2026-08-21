@@ -14,6 +14,9 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import courseService from "@/features/courses/services/courseService";
+import studentService from "@/features/student/services/studentService";
+import assignmentService from "@/features/assignments/services/assignmentService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import { Badge } from "@/shared/components/ui/badge";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Progress } from "@/shared/components/ui/progress";
@@ -21,22 +24,55 @@ import { Button } from "@/shared/components/ui/button";
 
 export default function StudentDashboard() {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
+  const studentName = currentUser?.name || "Student";
+
   const [courses, setCourses] = useState([]);
+  const [gradeStats, setGradeStats] = useState(null);
+  const [attendanceStats, setAttendanceStats] = useState(null);
+  const [pendingTasksCount, setPendingTasksCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchCourses = async () => {
+    const fetchDashboardData = async () => {
       try {
-        const data = await courseService.getAllCourses();
-        setCourses(data || []);
+        setLoading(true);
+        const [coursesData, gradeRes, attendanceRes, assignmentStats] = await Promise.all([
+          courseService.getAllCourses().catch(() => []),
+          studentService.getGradeStats({ studentId }).catch(() => null),
+          studentService.getAttendanceStats(studentId).catch(() => null),
+          assignmentService.getStudentAssignmentStats(studentId).catch(() => null),
+        ]);
+
+        setCourses(coursesData || []);
+        if (gradeRes && gradeRes.data) {
+          setGradeStats(gradeRes.data);
+        }
+        if (attendanceRes && attendanceRes.data) {
+          setAttendanceStats(attendanceRes.data);
+        }
+        if (assignmentStats && typeof assignmentStats.pending === "number") {
+          setPendingTasksCount(assignmentStats.pending);
+        }
       } catch (err) {
-        console.error("Failed to load student courses:", err);
+        console.error("[StudentDashboard] Failed to load dashboard data:", err);
       } finally {
         setLoading(false);
       }
     };
-    fetchCourses();
-  }, []);
+    fetchDashboardData();
+  }, [studentId]);
+
+  const todayStr = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  const cgpaValue = gradeStats?.cgpa && gradeStats.cgpa > 0 ? gradeStats.cgpa.toFixed(1) : "--";
+  const attendanceVal = attendanceStats?.attendancePercentage != null ? `${attendanceStats.attendancePercentage}%` : "--";
 
   return (
     <div className="max-w-[1000px] w-full mx-auto px-6 md:px-8 py-8 space-y-8 animate-fadeIn">
@@ -50,10 +86,10 @@ export default function StudentDashboard() {
             ⚡ Welcome Back
           </Badge>
           <h2 className="text-3xl md:text-4xl font-black tracking-tight leading-tight">
-            Welcome back, Alex!
+            Welcome back, {studentName}!
           </h2>
           <p className="text-[13.5px] text-white/80 leading-relaxed">
-            Today is Thursday, July 2, 2026. You're doing great this term—you have completed 78% of your weekly learning goals!
+            Today is {todayStr}. Explore your active learning paths, assignments, and course updates below.
           </p>
         </div>
       </section>
@@ -70,8 +106,10 @@ export default function StudentDashboard() {
               </div>
             </div>
             <div className="w-full">
-              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">94%</h3>
-              <Progress value={94} className="h-1.5 mt-2 bg-slate-100" />
+              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">{loading ? "..." : attendanceVal}</h3>
+              <p className="text-[10px] text-slate-400 font-semibold mt-1">
+                {attendanceStats ? `${attendanceStats.presentDays}/${attendanceStats.totalDays} days present` : "Live attendance tracking"}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -86,9 +124,9 @@ export default function StudentDashboard() {
               </div>
             </div>
             <div>
-              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">3.8</h3>
-              <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-1">
-                <ArrowUpRight size={12} /> +0.2 this term
+              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">{loading ? "..." : cgpaValue}</h3>
+              <p className="text-[11px] text-slate-400 font-semibold mt-1">
+                {cgpaValue !== "--" ? "Based on completed courses" : "No grades recorded"}
               </p>
             </div>
           </CardContent>
@@ -124,8 +162,12 @@ export default function StudentDashboard() {
               </div>
             </div>
             <div>
-              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">4</h3>
-              <p className="text-[11px] text-amber-600 font-semibold mt-1">2 due this week</p>
+              <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">
+                {loading ? "..." : pendingTasksCount}
+              </h3>
+              <p className="text-[11px] text-amber-600 font-semibold mt-1">
+                {pendingTasksCount === 1 ? "1 assignment pending" : `${pendingTasksCount} assignments pending`}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -137,8 +179,8 @@ export default function StudentDashboard() {
         <Card className="lg:col-span-2 bg-white border-slate-200/70 shadow-sm p-6 flex flex-col justify-between space-y-6">
           <div className="flex justify-between items-center w-full">
             <div>
-              <h3 className="text-[16px] font-bold text-slate-800">Course Progress</h3>
-              <p className="text-[11.5px] text-slate-400">Your current standing and progression</p>
+              <h3 className="text-[16px] font-bold text-slate-800">Course Directory</h3>
+              <p className="text-[11.5px] text-slate-400">Available learning tracks</p>
             </div>
             <button
               onClick={() => navigate("/student/courses")}
@@ -155,27 +197,26 @@ export default function StudentDashboard() {
               ))
             ) : courses.length === 0 ? (
               <div className="text-center py-6 text-slate-400 text-sm">
-                No active courses. Navigate to the courses tab to get started.
+                No courses currently available.
               </div>
             ) : (
-              courses.slice(0, 3).map((c, index) => {
-                const progress = [78, 92, 45][index % 3];
-                const color = ["#6C1D5F", "#01AC9F", "#FF6200"][index % 3];
+              courses.slice(0, 4).map((c, index) => {
+                const colors = ["#6C1D5F", "#01AC9F", "#84117C", "#FF6200"];
+                const color = colors[index % colors.length];
                 return (
                   <div
-                    key={c.id}
-                    className="p-4 rounded-xl border border-slate-100 hover:bg-slate-50/50 transition-all flex flex-col justify-between gap-3"
+                    key={c.id || index}
+                    className="p-4 rounded-xl border border-slate-100 hover:bg-slate-50/50 transition-all flex flex-col justify-between gap-2"
                   >
                     <div className="flex justify-between items-start">
                       <div>
-                        <h4 className="text-[13.5px] font-bold text-slate-800 line-clamp-1">{c.title}</h4>
-                        <p className="text-[11px] text-slate-400">{c.category || "General Studies"}</p>
+                        <h4 className="text-[13.5px] font-bold text-slate-800 line-clamp-1">{c.title || c.name}</h4>
+                        <p className="text-[11px] text-slate-400">{c.category || c.code || "General Studies"}</p>
                       </div>
-                      <span className="text-[13.5px] font-extrabold" style={{ color }}>
-                        {progress}%
-                      </span>
+                      <Badge className="bg-[#6C1D5F]/10 border border-[#6C1D5F]/20 text-[#6C1D5F] text-[10px] font-bold">
+                        Active
+                      </Badge>
                     </div>
-                    <Progress value={progress} className="h-2 bg-slate-100" />
                   </div>
                 );
               })
@@ -186,44 +227,62 @@ export default function StudentDashboard() {
         {/* Timeline / Recent Activity */}
         <Card className="lg:col-span-1 bg-white border-slate-200/70 shadow-sm p-6 flex flex-col justify-between space-y-6">
           <div>
-            <h3 className="text-[16px] font-bold text-slate-800">Recent Activity</h3>
-            <p className="text-[11.5px] text-slate-400">Updates and submissions feed</p>
+            <h3 className="text-[16px] font-bold text-slate-800">Quick Links</h3>
+            <p className="text-[11.5px] text-slate-400">Jump to student portals</p>
           </div>
 
-          <div className="relative border-l-2 border-slate-100 pl-4 ml-2 space-y-5 py-2 flex-1">
-            {/* Item 1 */}
-            <div className="relative space-y-0.5">
-              <div className="absolute w-3 h-3 bg-emerald-500 rounded-full -left-[22px] top-1.5 border-2 border-white shadow-sm" />
-              <span className="text-[10px] font-bold text-slate-400">2 hours ago</span>
-              <p className="text-[12px] font-bold text-slate-700">Assignment Submitted</p>
-              <p className="text-[11px] text-slate-400">AI Ethics Case Study</p>
-            </div>
+          <div className="space-y-3 py-2 flex-1">
+            <button
+              onClick={() => navigate("/student/assessments")}
+              className="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-[#6C1D5F]/30 hover:bg-[#6C1D5F]/5 transition-all flex items-center justify-between group cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
+                  📋
+                </div>
+                <div>
+                  <p className="text-[12.5px] font-bold text-slate-800">Assessments</p>
+                  <p className="text-[10.5px] text-slate-400">View & take assessments</p>
+                </div>
+              </div>
+              <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+            </button>
 
-            {/* Item 2 */}
-            <div className="relative space-y-0.5">
-              <div className="absolute w-3 h-3 bg-[#6C1D5F] rounded-full -left-[22px] top-1.5 border-2 border-white shadow-sm" />
-              <span className="text-[10px] font-bold text-slate-400">Yesterday</span>
-              <p className="text-[12px] font-bold text-slate-700">New Grade Posted</p>
-              <p className="text-[11px] text-slate-400">Data Visualization (Score: A)</p>
-            </div>
+            <button
+              onClick={() => navigate("/student/assignments")}
+              className="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/30 transition-all flex items-center justify-between group cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold">
+                  📝
+                </div>
+                <div>
+                  <p className="text-[12.5px] font-bold text-slate-800">Assignments</p>
+                  <p className="text-[10.5px] text-slate-400">Submit coursework</p>
+                </div>
+              </div>
+              <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+            </button>
 
-            {/* Item 3 */}
-            <div className="relative space-y-0.5">
-              <div className="absolute w-3 h-3 bg-amber-500 rounded-full -left-[22px] top-1.5 border-2 border-white shadow-sm" />
-              <span className="text-[10px] font-bold text-slate-400">Oct 22, 2023</span>
-              <p className="text-[12px] font-bold text-slate-700">Announcement</p>
-              <p className="text-[11px] text-slate-400">Mid-term exam results published next week</p>
-            </div>
+            <button
+              onClick={() => navigate("/student/quizzes")}
+              className="w-full text-left p-3 rounded-xl border border-slate-100 hover:border-amber-200 hover:bg-amber-50/30 transition-all flex items-center justify-between group cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+                  💡
+                </div>
+                <div>
+                  <p className="text-[12.5px] font-bold text-slate-800">Quizzes</p>
+                  <p className="text-[10.5px] text-slate-400">Practice knowledge tests</p>
+                </div>
+              </div>
+              <ChevronRight size={14} className="text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+            </button>
           </div>
-
-          <Button
-            variant="outline"
-            className="w-full py-2.5 border-slate-200 hover:border-[#6C1D5F] text-[#6C1D5F] hover:bg-[#6C1D5F]/5 rounded-xl text-[12px] font-bold transition-all cursor-pointer h-10"
-          >
-            View Activity History
-          </Button>
         </Card>
       </div>
     </div>
   );
 }
+

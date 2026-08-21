@@ -12,6 +12,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import com.lms.backend.student.grade.Grade;
+import com.lms.backend.student.grade.GradeRepository;
+import com.lms.backend.notification.NotificationService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -28,6 +39,12 @@ public class SubmissionService {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @Autowired
+    private GradeRepository gradeRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     public List<Submission> getAllSubmissions() {
         return submissionRepository.findAll();
@@ -75,7 +92,46 @@ public class SubmissionService {
                     LocalDate.now().format(formatter)
             );
 
-            return submissionRepository.save(submission);
+            Submission saved = submissionRepository.save(submission);
+
+            if (gradeRepository != null && saved.getStudentId() != null) {
+                int scoreVal = saved.getScore() != null ? saved.getScore() : 0;
+                String letterGrade = "A";
+                if (scoreVal >= 95) letterGrade = "A+";
+                else if (scoreVal >= 90) letterGrade = "A";
+                else if (scoreVal >= 85) letterGrade = "A-";
+                else if (scoreVal >= 80) letterGrade = "B+";
+                else if (scoreVal >= 75) letterGrade = "B";
+                else if (scoreVal >= 70) letterGrade = "C";
+                else letterGrade = "F";
+
+                String courseTitle = saved.getAssignmentTitle() != null ? saved.getAssignmentTitle() : "Course Assignment";
+                Grade g = new Grade(
+                    saved.getStudentId(),
+                    courseTitle,
+                    saved.getEvaluator() != null ? saved.getEvaluator() : "Dr. Sarah Jenkins",
+                    letterGrade,
+                    scoreVal,
+                    4,
+                    "Semester 5",
+                    "2023-2024",
+                    "Completed"
+                );
+                gradeRepository.save(g);
+            }
+
+            if (notificationService != null && saved.getStudentId() != null) {
+                notificationService.createNotification(
+                    saved.getStudentId(),
+                    "student",
+                    "reminder",
+                    "ClipboardList",
+                    "Assignment Graded: " + saved.getAssignmentTitle(),
+                    "Your instructor has evaluated your submission. Score: " + (saved.getScore() != null ? saved.getScore() : 0) + "/100."
+                );
+            }
+
+            return saved;
         });
     }
 
@@ -160,66 +216,44 @@ public class SubmissionService {
                 );
 
         if (assignmentOptional.isPresent()) {
+            Assignment assignment = assignmentOptional.get();
 
-            Assignment assignment =
-                    assignmentOptional.get();
+            if (submission.getAssignmentTitle() == null || submission.getAssignmentTitle().trim().isEmpty()) {
+                submission.setAssignmentTitle(assignment.getTitle());
+            }
 
             // Set JPA relationship
             submission.setAssignment(assignment);
 
             try {
+                if (assignment.getDueDate() != null && !assignment.getDueDate().trim().isEmpty()) {
+                    String dueDateString = assignment.getDueDate().trim();
+                    LocalDateTime dueDateTime = null;
 
-                if (assignment.getDueDate() != null &&
-                        !assignment.getDueDate().isEmpty()) {
-
-                    String dueDateString =
-                            assignment.getDueDate();
-
-                    LocalDateTime dueDateTime;
-
-                    // Full ISO format
                     if (dueDateString.contains("T")) {
-
-                        dueDateTime =
-                                Instant.parse(dueDateString)
-                                        .atZone(
-                                                ZoneId.systemDefault()
-                                        )
-                                        .toLocalDateTime();
-
+                        try {
+                            dueDateTime = Instant.parse(dueDateString).atZone(ZoneId.systemDefault()).toLocalDateTime();
+                        } catch (Exception ex) {
+                            dueDateTime = LocalDateTime.parse(dueDateString.substring(0, 19));
+                        }
+                    } else if (dueDateString.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                        dueDateTime = LocalDate.parse(dueDateString).atTime(23, 59, 59);
                     } else {
-
-                        // yyyy-MM-dd format
-                        DateTimeFormatter formatter =
-        DateTimeFormatter.ofPattern(
-                "MMM d, yyyy"
-        );
-
-LocalDate dueDate =
-        LocalDate.parse(
-                dueDateString,
-                formatter
-        );
-
-dueDateTime =
-        dueDate.atTime(23, 59);
+                        try {
+                            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH);
+                            dueDateTime = LocalDate.parse(dueDateString, formatter).atTime(23, 59, 59);
+                        } catch (Exception ex) {
+                            // Fallback
+                            dueDateTime = LocalDateTime.now().plusDays(1);
+                        }
                     }
 
-                    LocalDateTime now =
-                            LocalDateTime.now();
-                    System.out.println("Due Date Raw: " + assignment.getDueDate());
-                    System.out.println("Parsed Due Date: " + dueDateTime);
-                    System.out.println("Current Time: " + now);
-                    if (now.isAfter(dueDateTime)) {
-
-                        submissionStatus[0] =
-                                "Late Submitted";
+                    if (dueDateTime != null && LocalDateTime.now().isAfter(dueDateTime)) {
+                        submissionStatus[0] = "Late Submitted";
                     }
                 }
-
             } catch (Exception e) {
-
-                e.printStackTrace();
+                System.err.println("[SubmissionService] Error parsing due date: " + e.getMessage());
             }
         }
 

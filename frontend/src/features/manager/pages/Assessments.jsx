@@ -1,10 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Award, FileText, CheckCircle2, TrendingUp, Search, Plus, Download, X, Calendar, BookOpen, Clock, BarChart } from "lucide-react";
 import api from "@/shared/services/api";
+import courseService from "@/features/courses/services/courseService";
 
 export default function Assessments() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [dbCourses, setDbCourses] = useState([]);
 
   const [activeAssessments, setActiveAssessments] = useState([
     { id: 1, name: "Advanced React Concepts Q3", course: "Full-Stack Web Architecture", due: "Oct 24, 2026", comp: 86, total: 100, type: "Interactive" },
@@ -24,7 +28,7 @@ export default function Assessments() {
       if (res.data && res.data.data) {
         setStats(res.data.data);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[Assessments] Failed to load assessment stats:", err));
   };
 
   const fetchAssessments = () => {
@@ -40,11 +44,21 @@ export default function Assessments() {
         setTotalPages(res.data.data.totalPages || 1);
         setTotalElements(res.data.data.totalElements || 0);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[Assessments] Failed to load assessments:", err));
   };
 
   useEffect(() => {
     fetchStats();
+    courseService.getAllCourses().then(data => {
+      const list = data || [];
+      setDbCourses(list);
+      if (list.length > 0) {
+        const firstTitle = list[0].title || list[0].name;
+        if (firstTitle) {
+          setNewAssessment(prev => ({ ...prev, course: firstTitle }));
+        }
+      }
+    }).catch(err => console.error("[Assessments] Failed to load courses from DB:", err));
   }, []);
 
   useEffect(() => {
@@ -60,13 +74,46 @@ export default function Assessments() {
 
   const handleCreateAssessment = (e) => {
     e.preventDefault();
-    api.post("/assessments", newAssessment).then(() => {
-      fetchStats();
-      fetchAssessments();
-      setShowCreateModal(false);
-      setNewAssessment({ name: "", course: "", questions: 20, duration: "45 mins", passScore: "75%", status: "Active" });
-    }).catch(() => {});
+    setCreateError("");
+    setIsSubmitting(true);
+    api.post("/assessments", newAssessment)
+      .then(() => {
+        fetchStats();
+        fetchAssessments();
+        setShowCreateModal(false);
+        setNewAssessment({ name: "", course: "", questions: 20, duration: "45 mins", passScore: "75%", status: "Active" });
+      })
+      .catch((err) => {
+        setCreateError(err?.response?.data?.message || err?.message || "Failed to create assessment. Please try again.");
+      })
+      .finally(() => {
+        setIsSubmitting(false);
+      });
   };
+
+  const displayedActiveAssessments = useMemo(() => {
+    const backendActive = allAssessments
+      .filter(a => a.status === "Active")
+      .map(a => ({
+        id: a.id,
+        name: a.name,
+        course: a.course,
+        due: a.dueDate || "Nov 15, 2026",
+        comp: 0,
+        total: 50,
+        type: "Assessment"
+      }));
+    const combined = [...backendActive, ...activeAssessments];
+    const unique = [];
+    const seen = new Set();
+    for (const item of combined) {
+      if (!seen.has(item.name)) {
+        seen.add(item.name);
+        unique.push(item);
+      }
+    }
+    return unique.slice(0, 3);
+  }, [allAssessments, activeAssessments]);
 
   const filteredAssessments = allAssessments;
 
@@ -86,7 +133,7 @@ export default function Assessments() {
             <span>Export Report</span>
           </button>
           <button
-            onClick={() => setShowCreateModal(true)}
+            onClick={() => { setCreateError(""); setShowCreateModal(true); }}
             className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-[#6c0f66] text-white rounded-lg text-[13px] font-semibold transition-all shadow-sm cursor-pointer"
           >
             <Plus size={15} />
@@ -142,7 +189,7 @@ export default function Assessments() {
       <div className="space-y-3">
         <h3 className="text-[16px] font-bold text-slate-800">Active Assessments</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {activeAssessments.map((a) => (
+          {displayedActiveAssessments.map((a) => (
             <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition-all">
               <div>
                 <div className="flex justify-between items-start mb-2">
@@ -159,7 +206,7 @@ export default function Assessments() {
                   <span>{a.comp}/{a.total} Learners</span>
                 </div>
                 <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-primary h-full" style={{ width: `${(a.comp / a.total) * 100}%` }}></div>
+                  <div className="bg-primary h-full" style={{ width: `${a.total > 0 ? (a.comp / a.total) * 100 : 0}%` }}></div>
                 </div>
               </div>
             </div>
@@ -252,6 +299,12 @@ export default function Assessments() {
               </button>
             </div>
 
+            {createError && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
+                {createError}
+              </div>
+            )}
+
             <form onSubmit={handleCreateAssessment} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Assessment Name</label>
@@ -267,14 +320,32 @@ export default function Assessments() {
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Associated Course</label>
-                <input
-                  type="text"
-                  required
-                  value={newAssessment.course}
-                  onChange={(e) => setNewAssessment({ ...newAssessment, course: e.target.value })}
-                  placeholder="e.g. AWS Cloud Deployments"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[12px] text-slate-700 placeholder-slate-400 outline-none focus:border-primary transition-all"
-                />
+                {dbCourses.length > 0 ? (
+                  <select
+                    required
+                    value={newAssessment.course}
+                    onChange={(e) => setNewAssessment({ ...newAssessment, course: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[12px] text-slate-700 outline-none focus:border-primary transition-all"
+                  >
+                    {dbCourses.map((c, i) => {
+                      const title = c.title || c.name || `Course #${c.id}`;
+                      return (
+                        <option key={c.id || i} value={title}>
+                          {title}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={newAssessment.course}
+                    onChange={(e) => setNewAssessment({ ...newAssessment, course: e.target.value })}
+                    placeholder="e.g. Full-Stack Web Architecture"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[12px] text-slate-700 placeholder-slate-400 outline-none focus:border-primary transition-all"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -322,10 +393,11 @@ export default function Assessments() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary hover:bg-[#6c0f66] text-white rounded-lg text-[12px] font-semibold cursor-pointer flex items-center gap-1"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary hover:bg-[#6c0f66] disabled:opacity-50 text-white rounded-lg text-[12px] font-semibold cursor-pointer flex items-center gap-1"
                 >
                   <CheckCircle2 size={13} />
-                  <span>Create</span>
+                  <span>{isSubmitting ? "Creating..." : "Create"}</span>
                 </button>
               </div>
             </form>

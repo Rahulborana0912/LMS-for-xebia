@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/shared/context/AuthContext";
 import {
   GraduationCap,
   ArrowLeft,
@@ -18,10 +19,10 @@ import {
 
 /* ─── Demo credentials (unchanged) ─── */
 const DEMO_CREDS = {
-  admin:   { email: "admin@xebia.com",   password: "Xebia@2024", role: "admin",   label: "Admin Console",     route: "/admin" },
-  trainer: { email: "trainer@xebia.com", password: "Xebia@2024", role: "trainer", label: "Trainer Workspace",  route: "/trainer" },
-  student: { email: "student@xebia.com", password: "Xebia@2024", role: "student", label: "Student Portal",     route: "/student" },
-  manager: { email: "manager@xebia.com", password: "Xebia@2024", role: "manager", label: "Manager Console",    route: "/manager" },
+  admin:   { id: "a1", name: "Super Admin",     email: "admin@xebia.com",   password: "Xebia@2024", role: "admin",   label: "Admin Console",     route: "/admin" },
+  trainer: { id: "t1", name: "Lead Instructor", email: "trainer@xebia.com", password: "Xebia@2024", role: "trainer", label: "Trainer Workspace",  route: "/trainer" },
+  student: { id: "s4", name: "Jane Doe",        email: "student@xebia.com", password: "Xebia@2024", role: "student", label: "Student Portal",     route: "/student" },
+  manager: { id: "m1", name: "LMS Manager",     email: "manager@xebia.com", password: "Xebia@2024", role: "manager", label: "Manager Console",    route: "/manager" },
 };
 
 const CARD_META = [
@@ -33,6 +34,7 @@ const CARD_META = [
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login: authLogin } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("student");
@@ -43,12 +45,18 @@ export default function Login() {
   const [hoveredCard, setHoveredCard] = useState(null);
 
   /* ── Handlers (unchanged logic) ── */
-  const doLogin = (route) => {
+  const doLogin = (userCred) => {
     setLoading(true);
     setError("");
+    authLogin({
+      id: userCred.id,
+      name: userCred.name,
+      email: userCred.email,
+      role: userCred.role
+    });
     setTimeout(() => {
       setLoading(false);
-      navigate(route);
+      navigate(userCred.route);
     }, 900);
   };
 
@@ -58,7 +66,7 @@ export default function Login() {
     setEmail(cred.email);
     setPassword(cred.password);
     setRole(cred.role);
-    doLogin(cred.route);
+    doLogin(cred);
   };
 
   const handleSubmit = (e) => {
@@ -70,13 +78,13 @@ export default function Login() {
     const managerCred = DEMO_CREDS.manager;
 
     if (email === adminCred.email && password === adminCred.password) {
-      doLogin(adminCred.route);
+      doLogin(adminCred);
     } else if (email === trainerCred.email && password === trainerCred.password) {
-      doLogin(trainerCred.route);
+      doLogin(trainerCred);
     } else if (email === studentCred.email && password === studentCred.password) {
-      doLogin(studentCred.route);
+      doLogin(studentCred);
     } else if (email === managerCred.email && password === managerCred.password) {
-      doLogin(managerCred.route);
+      doLogin(managerCred);
     } else {
       setError("Invalid credentials. Please check your email and password.");
     }

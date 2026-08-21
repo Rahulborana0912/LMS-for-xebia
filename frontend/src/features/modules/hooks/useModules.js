@@ -85,7 +85,7 @@ export default function useModules() {
 
       // Filter modules for selected course
       const filteredModules = allModules.filter(
-        (m) => m.courseId === Number(targetCourseId)
+        (m) => String(m.courseId) === String(targetCourseId) || (Number(m.courseId) === Number(targetCourseId) && !isNaN(Number(targetCourseId)))
       );
       setModules(filteredModules);
       setSubmodules(allSubModules);

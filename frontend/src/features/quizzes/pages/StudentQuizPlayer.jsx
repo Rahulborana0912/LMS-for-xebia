@@ -2,14 +2,16 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Timer, ChevronLeft, ChevronRight, CheckCircle2, Flag } from "lucide-react";
 import quizService from "../services/quizService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 
 import { Progress } from "@/shared/components/ui/progress";
 
 export default function StudentQuizPlayer() {
   const { id: quizId } = useParams();
   const navigate = useNavigate();
-  const studentId = "s4";
-  const studentName = "Jane Doe";
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
+  const studentName = currentUser?.name || "Jane Doe";
 
   const [quiz, setQuiz] = useState(null);
   const [activeIdx, setActiveIdx] = useState(0);

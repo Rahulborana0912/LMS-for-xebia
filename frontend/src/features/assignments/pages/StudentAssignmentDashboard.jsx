@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import assignmentService from "../services/assignmentService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import {
   Calendar,
   Clock,
@@ -32,8 +33,8 @@ export default function StudentAssignmentDashboard() {
   const [filterStatus, setFilterStatus] = useState("All");
   const [sortOrder, setSortOrder] = useState("Newest");
   
-  // Student ID hardcoded to s4 (Jane Doe) or s1 (Alex Mercer) to match designs
-  const studentId = "s4";
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
 
   useEffect(() => {
     assignmentService.getAssignments(studentId).then(data => {

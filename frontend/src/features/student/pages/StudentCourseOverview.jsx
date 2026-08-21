@@ -116,10 +116,95 @@ const MODULES = [
   },
 ];
 
+import courseService from "@/features/courses/services/courseService";
+import api from "@/shared/services/api";
+
 export default function StudentCourseOverview() {
   const { courseId } = useParams();
   const navigate = useNavigate();
-  const [expandedModule, setExpandedModule] = useState(2); // Module 2 is expanded by default
+  const [expandedModule, setExpandedModule] = useState(null);
+  const [dbCourse, setDbCourse] = useState(null);
+  const [dbModules, setDbModules] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  React.useEffect(() => {
+    if (courseId) {
+      setLoading(true);
+      Promise.all([
+        courseService.getCourseById(courseId).catch(() => null),
+        api.get(`/modules?courseId=${courseId}`).catch(() => null),
+        api.get("/submodules").catch(() => null),
+        api.get("/contents").catch(() => null),
+      ])
+        .then(([courseData, modulesRes, subModulesRes, contentsRes]) => {
+          if (courseData) setDbCourse(courseData);
+
+          const modulesList = modulesRes?.data?.data || [];
+          const subModulesList = subModulesRes?.data?.data || [];
+          const contentsList = contentsRes?.data?.data || [];
+
+          if (modulesList.length > 0) {
+            const fullModules = modulesList.map((mod) => {
+              const modSubModules = subModulesList.filter(
+                (sm) => String(sm.moduleId) === String(mod.id)
+              );
+
+              const modContents = contentsList.filter((c) =>
+                modSubModules.some((sm) => String(sm.id) === String(c.subModuleId))
+              );
+
+              const items = modContents.length > 0
+                ? modContents.map((cnt) => ({
+                    id: cnt.id,
+                    title: cnt.title,
+                    duration: "15 mins",
+                    status: "in_progress",
+                  }))
+                : (mod.subModules || []).flatMap((sm) =>
+                    (sm.contents || []).map((cnt) => ({
+                      id: cnt.id,
+                      title: cnt.title,
+                      duration: "15 mins",
+                      status: "in_progress",
+                    }))
+                  );
+
+              return {
+                id: mod.id,
+                title: mod.title,
+                lessons: items.length || 1,
+                duration: "2H 30M",
+                status: "in_progress",
+                items,
+              };
+            });
+
+            setDbModules(fullModules);
+            if (fullModules.length > 0) {
+              setExpandedModule(fullModules[0].id);
+            }
+          }
+        })
+        .catch((err) => {
+          console.warn("[StudentCourseOverview] Error loading database course details:", err);
+        })
+        .finally(() => setLoading(false));
+    }
+  }, [courseId]);
+
+  const displayModules = dbModules.length > 0 ? dbModules : MODULES;
+
+  const activeCourse = dbCourse
+    ? {
+        ...COURSE,
+        title: dbCourse.title || dbCourse.name || COURSE.title,
+        overview: dbCourse.description || COURSE.overview,
+        difficulty: dbCourse.difficulty || COURSE.difficulty,
+        duration: dbCourse.duration || COURSE.duration,
+        tags: [dbCourse.categoryName || dbCourse.category || "Development", "Web 3.0"],
+        totalModules: displayModules.length,
+      }
+    : { ...COURSE, totalModules: displayModules.length };
 
   const toggleModule = (id) => {
     setExpandedModule(expandedModule === id ? null : id);
@@ -160,7 +245,7 @@ export default function StudentCourseOverview() {
   return (
     <div className="max-w-[1100px] w-full mx-auto px-6 md:px-8 py-8 space-y-8 animate-fadeIn">
       {/* ── Hero Banner ─────────────────────────────────────────── */}
-      <div className={`relative rounded-2xl overflow-hidden h-[240px] bg-gradient-to-r ${COURSE.bannerGradient}`}>
+      <div className={`relative rounded-2xl overflow-hidden h-[240px] bg-gradient-to-r ${activeCourse.bannerGradient}`}>
         {/* Decorative overlay pattern */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute -right-20 -top-20 w-80 h-80 rounded-full border-[40px] border-white" />
@@ -172,7 +257,7 @@ export default function StudentCourseOverview() {
         {/* Content */}
         <div className="relative z-10 flex flex-col justify-end h-full p-7 text-white">
           <div className="flex items-center gap-2 mb-3">
-            {COURSE.tags.map((tag) => (
+            {activeCourse.tags.map((tag) => (
               <span
                 key={tag}
                 className="text-[10px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/10"
@@ -182,11 +267,11 @@ export default function StudentCourseOverview() {
             ))}
           </div>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight leading-tight max-w-[600px]">
-            {COURSE.title}
+            {activeCourse.title}
           </h1>
           <div className="flex items-center gap-2 mt-2.5 text-white/80 text-[13px]">
             <User size={14} />
-            <span className="font-medium">{COURSE.instructor}</span>
+            <span className="font-medium">{activeCourse.instructor}</span>
           </div>
         </div>
       </div>
@@ -198,24 +283,24 @@ export default function StudentCourseOverview() {
           {/* Course Overview Card */}
           <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5">
             <h2 className="text-[18px] font-bold text-slate-800">Course Overview</h2>
-            <p className="text-[13.5px] text-slate-500 leading-relaxed">{COURSE.overview}</p>
+            <p className="text-[13.5px] text-slate-500 leading-relaxed">{activeCourse.overview}</p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-3 border-t border-slate-100">
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Difficulty</span>
-                <p className="text-[13px] font-bold text-slate-800 mt-1">{COURSE.difficulty}</p>
+                <p className="text-[13px] font-bold text-slate-800 mt-1">{activeCourse.difficulty}</p>
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Language</span>
-                <p className="text-[13px] font-bold text-slate-800 mt-1">{COURSE.language}</p>
+                <p className="text-[13px] font-bold text-slate-800 mt-1">{activeCourse.language}</p>
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Duration</span>
-                <p className="text-[13px] font-bold text-slate-800 mt-1">{COURSE.duration}</p>
+                <p className="text-[13px] font-bold text-slate-800 mt-1">{activeCourse.duration}</p>
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lessons</span>
-                <p className="text-[13px] font-bold text-slate-800 mt-1">{COURSE.lessons}</p>
+                <p className="text-[13px] font-bold text-slate-800 mt-1">{activeCourse.lessons}</p>
               </div>
             </div>
           </div>
@@ -226,7 +311,7 @@ export default function StudentCourseOverview() {
               <div>
                 <h2 className="text-xl font-black text-slate-800">Course Curriculum</h2>
                 <p className="text-[12.5px] text-slate-400 mt-0.5">
-                  Explore {COURSE.totalModules} modules designed to take you from expert to visionary.
+                  Explore {activeCourse.totalModules} modules designed to take you from expert to visionary.
                 </p>
               </div>
               <button className="text-[12px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1 cursor-pointer bg-transparent border-none outline-none">
@@ -237,7 +322,7 @@ export default function StudentCourseOverview() {
 
             {/* Module Accordion */}
             <div className="space-y-3">
-              {MODULES.map((mod) => {
+              {displayModules.map((mod) => {
                 const isExpanded = expandedModule === mod.id;
                 const isCompleted = mod.status === "completed";
                 const isInProgress = mod.status === "in_progress";
@@ -404,7 +489,10 @@ export default function StudentCourseOverview() {
 
             {/* Resume Learning Button */}
             <button
-              onClick={() => navigate(`/student/courses/${courseId}/modules/2/lessons/1`)}
+              onClick={() => {
+                const firstLessonId = displayModules[0]?.items[0]?.id || 1;
+                navigate(`/student/courses/${courseId}/lessons/${firstLessonId}`);
+              }}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-[#6C1D5F] text-white text-[13px] font-bold hover:bg-[#521347] transition-all cursor-pointer border-none outline-none shadow-sm shadow-[#6C1D5F]/15"
             >
               Resume Learning

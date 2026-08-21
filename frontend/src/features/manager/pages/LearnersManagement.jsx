@@ -18,7 +18,7 @@ export default function LearnersManagement() {
       if (res && res.data) {
         setStats(res.data);
       }
-    }).catch(() => {});
+    }).catch(err => console.error("[LearnersManagement] Failed to load student stats:", err));
   }, [showAddModal]);
 
   useEffect(() => {

@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useLocation } from "react-router-dom";
 import AppLayout from "@/app/layouts/AppLayout";
 import adminProfileIcon from "@/assets/admin_profile_icon.svg";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
+import api from "@/shared/services/api";
 import {
   User,
   GraduationCap,
@@ -35,18 +37,24 @@ import {
 
 export default function StudentProfile() {
   const { pathname } = useLocation();
-  let role = "student";
+  const { currentUser } = useAuth();
+
+  let role = currentUser?.role || "student";
   if (pathname.startsWith("/admin")) role = "admin";
   else if (pathname.startsWith("/manager")) role = "manager";
   else if (pathname.startsWith("/trainer")) role = "trainer";
 
   const getInitialProfile = () => {
+    const activeName = currentUser?.name || (role === "admin" ? "Super Admin" : role === "manager" ? "LMS Manager" : role === "trainer" ? "Lead Instructor" : "Jane Doe");
+    const activeEmail = currentUser?.email || `${role}@xebia.com`;
+    const activeId = currentUser?.id || (role === "student" ? DEFAULT_STUDENT_ID : `${role.toUpperCase()}-001`);
+
     if (role === "admin") {
       return {
-        name: "Super Admin",
-        id: "ADM-2026-0001",
+        name: activeName,
+        id: activeId,
         rollNumber: "",
-        email: "admin@xebia.com",
+        email: activeEmail,
         phone: "+1 (555) 019-2831",
         dob: "1988-11-23",
         gender: "Male",
@@ -57,10 +65,10 @@ export default function StudentProfile() {
       };
     } else if (role === "manager") {
       return {
-        name: "Manager",
-        id: "MGR-2026-0012",
+        name: activeName,
+        id: activeId,
         rollNumber: "",
-        email: "manager@xebia.com",
+        email: activeEmail,
         phone: "+1 (555) 014-9988",
         dob: "1990-04-12",
         gender: "Female",
@@ -71,10 +79,10 @@ export default function StudentProfile() {
       };
     } else if (role === "trainer") {
       return {
-        name: "Lead Instructor",
-        id: "TRN-2026-0045",
+        name: activeName,
+        id: activeId,
         rollNumber: "",
-        email: "instructor@xebia.com",
+        email: activeEmail,
         phone: "+1 (555) 016-7722",
         dob: "1992-08-30",
         gender: "Male",
@@ -85,10 +93,10 @@ export default function StudentProfile() {
       };
     }
     return {
-      name: "Alex Johnson",
-      id: "STU-2021-8902",
+      name: activeName,
+      id: activeId,
       rollNumber: "21CSB045",
-      email: "alex.j@university.edu",
+      email: activeEmail,
       phone: "+1 (555) 123-4567",
       dob: "2002-05-15",
       gender: "Female",
@@ -108,9 +116,33 @@ export default function StudentProfile() {
   });
 
   React.useEffect(() => {
-    setProfile(getInitialProfile());
+    const initProfile = getInitialProfile();
+    setProfile(initProfile);
     setActiveTab("general");
-  }, [role, pathname]);
+
+    if (role === "student" && initProfile.id) {
+      api.get(`/students/${initProfile.id}`)
+        .then((res) => {
+          if (res.data && res.data.data) {
+            const stu = res.data.data;
+            setProfile((prev) => ({
+              ...prev,
+              name: stu.name || prev.name,
+              email: stu.email || prev.email,
+              phone: prev.phone,
+              rollNumber: stu.id || prev.rollNumber,
+              address: prev.address,
+              dept: stu.dept || "Computer Science",
+              course: stu.course || "Full Stack Web Development",
+              batch: stu.batch || "Batch 2024-A"
+            }));
+          }
+        })
+        .catch((err) => {
+          console.warn("[StudentProfile] Could not load extended student info from backend:", err);
+        });
+    }
+  }, [role, pathname, currentUser]);
 
   const handleProfileChange = (key, val) => {
     setProfile((prev) => ({ ...prev, [key]: val }));

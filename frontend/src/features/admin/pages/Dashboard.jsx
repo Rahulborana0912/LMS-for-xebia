@@ -11,7 +11,14 @@ import TopCategories from "@/features/dashboard/components/TopCategories";
 /* ─── Tab list ────────────────────────────────────────────────────── */
 const TABS = ["Overview", "Learners", "Courses", "Revenue", "Reports"];
 
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/shared/context/AuthContext";
+
 export default function Dashboard() {
+  const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const adminName = currentUser?.name || "Admin";
+
   return (
     <AppLayout>
       <div className="max-w-[1400px] mx-auto w-full space-y-6">
@@ -20,7 +27,7 @@ export default function Dashboard() {
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-[21px] font-bold text-slate-900 tracking-tight leading-snug">
-              Good morning, Admin 👋
+              Good morning, {adminName} 👋
             </h1>
             <p className="text-[13px] text-slate-400 mt-1">
               Here's what's happening with your LMS platform today.
@@ -30,7 +37,10 @@ export default function Dashboard() {
             <div className="flex items-center gap-1.5 text-[12px] text-slate-400 font-medium">
               Last updated: just now
             </div>
-            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium text-white bg-[#6C1D5F] hover:bg-[#4A1E47] transition-colors">
+            <button
+              onClick={() => navigate("/courses")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium text-white bg-[#6C1D5F] hover:bg-[#4A1E47] transition-colors cursor-pointer"
+            >
               <Plus size={13} /> Quick Create
             </button>
           </div>

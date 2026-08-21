@@ -25,8 +25,11 @@ import {
   Radar,
 } from "recharts";
 import studentService from "@/features/student/services/studentService";
+import { useAuth } from "@/shared/context/AuthContext";
 
 export default function StudentAnalytics() {
+  const { currentUser } = useAuth();
+  const studentName = currentUser?.name || "Student";
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -233,7 +236,7 @@ export default function StudentAnalytics() {
                 <PolarGrid stroke="#F1F5F9" />
                 <PolarAngleAxis dataKey="subject" tick={{ fill: "#64748B", fontSize: 11 }} />
                 <PolarRadiusAxis angle={30} domain={[0, 150]} tick={{ fill: "#94A3B8", fontSize: 9 }} />
-                <Radar name="Srikar" dataKey="A" stroke="#84117C" fill="#84117C" fillOpacity={0.2} />
+                <Radar name={studentName} dataKey="A" stroke="#84117C" fill="#84117C" fillOpacity={0.2} />
               </RadarChart>
             </ResponsiveContainer>
           </div>

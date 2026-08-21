@@ -26,9 +26,88 @@ public class QuizService {
     @Autowired
     private StudentRepository studentRepository;
 
+    @Autowired
+    private com.lms.backend.notification.NotificationService notificationService;
+
     @PostConstruct
     public void seedInitialData() {
-        // Seeding disabled to clean up dummy data
+        if (quizRepository.count() == 0) {
+            System.out.println("Seeding default quizzes into database...");
+            Quiz q1 = new Quiz();
+            q1.setId("q1");
+            q1.setName("React Fundamentals & State Management");
+            q1.setCourse("Advanced Web Development");
+            q1.setModule("Module 1: React Core");
+            q1.setDuration(20);
+            q1.setPassingMarks(70);
+            q1.setStatus("Published");
+            q1.setScope("All Students");
+
+            List<QuizQuestion> q1Questions = new ArrayList<>();
+
+            QuizQuestion qq1 = new QuizQuestion();
+            qq1.setQuestion("What hook is used for side effects in functional React components?");
+            qq1.setOptionA("useState");
+            qq1.setOptionB("useEffect");
+            qq1.setOptionC("useMemo");
+            qq1.setOptionD("useReducer");
+            qq1.setCorrectAnswer("B");
+            q1Questions.add(qq1);
+
+            QuizQuestion qq2 = new QuizQuestion();
+            qq2.setQuestion("Which method prevents unnecessary re-rendering of child components?");
+            qq2.setOptionA("React.memo");
+            qq2.setOptionB("React.lazy");
+            qq2.setOptionC("React.Suspense");
+            qq2.setOptionD("React.Fragment");
+            qq2.setCorrectAnswer("A");
+            q1Questions.add(qq2);
+
+            QuizQuestion qq3 = new QuizQuestion();
+            qq3.setQuestion("What is the primary benefit of custom React hooks?");
+            qq3.setOptionA("Speed up DOM rendering");
+            qq3.setOptionB("Reuse stateful logic between components");
+            qq3.setOptionC("Replace CSS styles");
+            qq3.setOptionD("Bypass state mutation rules");
+            qq3.setCorrectAnswer("B");
+            q1Questions.add(qq3);
+
+            q1.setQuestions(q1Questions);
+            quizRepository.save(q1);
+
+            Quiz q2 = new Quiz();
+            q2.setId("q2");
+            q2.setName("Python Data Structures & Pandas Performance");
+            q2.setCourse("Python & Machine Learning");
+            q2.setModule("Module 2: Data Pipelines");
+            q2.setDuration(15);
+            q2.setPassingMarks(75);
+            q2.setStatus("Published");
+            q2.setScope("All Students");
+
+            List<QuizQuestion> q2Questions = new ArrayList<>();
+
+            QuizQuestion q2q1 = new QuizQuestion();
+            q2q1.setQuestion("Which Pandas operation is recommended for optimal column processing speed?");
+            q2q1.setOptionA("df.apply()");
+            q2q1.setOptionB("Vectorized Series operations");
+            q2q1.setOptionC("For-loop iteration over rows");
+            q2q1.setOptionD("df.iterrows()");
+            q2q1.setCorrectAnswer("B");
+            q2Questions.add(q2q1);
+
+            QuizQuestion q2q2 = new QuizQuestion();
+            q2q2.setQuestion("What is the average time complexity of key lookup in a Python dictionary?");
+            q2q2.setOptionA("O(n)");
+            q2q2.setOptionB("O(log n)");
+            q2q2.setOptionC("O(1)");
+            q2q2.setOptionD("O(n^2)");
+            q2q2.setCorrectAnswer("C");
+            q2Questions.add(q2q2);
+
+            q2.setQuestions(q2Questions);
+            quizRepository.save(q2);
+        }
     }
 
     public List<Quiz> getAllQuizzes() {
@@ -156,7 +235,20 @@ public class QuizService {
         attempt.setStatus(verdict);
         attempt.setAnswers(attemptAnswers);
 
-        return quizAttemptRepository.save(attempt);
+        QuizAttempt savedAttempt = quizAttemptRepository.save(attempt);
+
+        if (notificationService != null && request.getStudentId() != null) {
+            notificationService.createNotification(
+                request.getStudentId(),
+                "student",
+                "reminder",
+                "Megaphone",
+                "Quiz Result Available: " + quiz.getName(),
+                "You scored " + correctCount + "/" + (quiz.getQuestions() != null ? quiz.getQuestions().size() : 1) + " (" + percentage + "%). Verdict: " + verdict
+            );
+        }
+
+        return savedAttempt;
     }
 
     public QuizStatsDto getQuizStats() {
@@ -179,11 +271,8 @@ public class QuizService {
 
     public List<Quiz> getQuizzesForStudent(String studentId) {
         Optional<Student> studentOpt = studentRepository.findById(studentId);
-        if (!studentOpt.isPresent()) {
-            return Collections.emptyList();
-        }
-        
-        Student student = studentOpt.get();
+        Student student = studentOpt.orElse(null);
+
         List<Quiz> allQuizzes = quizRepository.findAll();
         
         List<Quiz> filtered = allQuizzes.stream()
@@ -194,13 +283,20 @@ public class QuizService {
                     }
 
                     String scope = quiz.getScope();
-                    if (scope == null || scope.trim().isEmpty() || scope.equalsIgnoreCase("Entire Course")) {
+                    if (scope == null || scope.trim().isEmpty() || 
+                        scope.equalsIgnoreCase("Entire Course") || 
+                        scope.equalsIgnoreCase("All Students") || 
+                        scope.equalsIgnoreCase("All Learners")) {
                         return true;
                     }
                     
+                    if (student == null) {
+                        return true;
+                    }
+
                     String batchField = quiz.getBatch();
                     if (batchField == null || batchField.trim().isEmpty()) {
-                        return false;
+                        return true;
                     }
                     
                     List<String> items = Arrays.stream(batchField.split(","))
@@ -210,10 +306,10 @@ public class QuizService {
                     if (scope.equalsIgnoreCase("Specific Batches")) {
                         return items.stream().anyMatch(b -> b.equalsIgnoreCase(student.getBatch()));
                     } else if (scope.equalsIgnoreCase("Individual Students")) {
-                        return items.stream().anyMatch(name -> name.equalsIgnoreCase(student.getName()));
+                        return items.stream().anyMatch(name -> name.equalsIgnoreCase(student.getName()) || name.equalsIgnoreCase(student.getId()));
                     }
                     
-                    return false;
+                    return true;
                 })
                 .collect(Collectors.toList());
 

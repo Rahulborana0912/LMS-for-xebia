@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import assignmentService from "../services/assignmentService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import { Calendar } from "lucide-react";
 
 import Breadcrumbs from "../components/Breadcrumbs";
@@ -11,11 +12,11 @@ import SubmissionFilters from "../components/SubmissionFilters";
 export default function StudentMySubmissions() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
   const [assignment, setAssignment] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [filterState, setFilterState] = useState("All");
-
-  const studentId = "s4";
 
   useEffect(() => {
     Promise.all([

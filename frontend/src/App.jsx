@@ -195,6 +195,7 @@ function App() {
         <Route path="courses/:courseId/completed" element={<StudentCourseCompletion />} />
         <Route path="courses/:courseId/modules/:moduleId" element={<StudentModuleDetail />} />
         <Route path="courses/:courseId/modules/:moduleId/lessons/:lessonId" element={<StudentLessonDetail />} />
+        <Route path="courses/:courseId/lessons/:lessonId" element={<StudentLessonDetail />} />
         <Route path="calendar" element={<StudentCalendar />} />
         <Route path="assessments" element={<StudentAssessments />} />
         <Route path="assignments" element={<StudentAssessments />} />

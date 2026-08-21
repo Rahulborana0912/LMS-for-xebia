@@ -2,10 +2,12 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { HelpCircle, Clock, Percent, Calendar, CheckCircle, Play, Eye, BookOpen, Star } from "lucide-react";
 import quizService from "../services/quizService";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 
 export default function StudentQuizDashboard() {
   const navigate = useNavigate();
-  const studentId = "s4"; // Active student: Jane Doe
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
   const studentBatch = "B-2024-Q1"; // Jane Doe's batch
 
   const [quizzes, setQuizzes] = useState([]);

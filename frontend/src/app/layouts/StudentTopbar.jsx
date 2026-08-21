@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 import {
   Bell,
   Search,
@@ -141,6 +142,9 @@ export default function StudentTopbar() {
   const navigate = useNavigate();
   const searchRef = useRef(null);
 
+  const { currentUser, logout } = useAuth();
+  const currentStudentId = currentUser?.id || DEFAULT_STUDENT_ID;
+
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [scrolled, setScrolled] = useState(false);
@@ -151,12 +155,12 @@ export default function StudentTopbar() {
   const fetchNotificationsData = useCallback(async () => {
     try {
       const countRes = await api.get("/notifications/unread-count", {
-        params: { role: "student", userId: "s4" }
+        params: { role: "student", userId: currentStudentId }
       });
       setUnreadCount(countRes.data?.data || 0);
 
       const listRes = await api.get("/notifications", {
-        params: { role: "student", userId: "s4", page: 0, size: 5 }
+        params: { role: "student", userId: currentStudentId, page: 0, size: 5 }
       });
       if (listRes.data && listRes.data.data) {
         const content = Array.isArray(listRes.data.data) 
@@ -167,7 +171,7 @@ export default function StudentTopbar() {
     } catch (err) {
       console.error("Failed to fetch student topbar notifications:", err);
     }
-  }, []);
+  }, [currentStudentId]);
 
   useEffect(() => {
     fetchNotificationsData();
@@ -205,7 +209,7 @@ export default function StudentTopbar() {
     const delayDebounceFn = setTimeout(async () => {
       try {
         const lowercaseQuery = searchValue.toLowerCase();
-        const studentId = "s4";
+        const studentId = currentStudentId;
         const getArray = (val) => {
           if (!val) return [];
           if (Array.isArray(val)) return val;
@@ -521,10 +525,10 @@ export default function StudentTopbar() {
               <Avatar className="h-7 w-7">
                 <AvatarImage
                   src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsyA0vivV0CljyXSlO3SYa2Gmz4zhiGm-b2jr6sz5y0X9zQ-2QYxVIQhFznZswh2oWy6CWbcilrt8DuhXIY0hoZEOwfoLXSXKJq52lwOp6TKpxMxvu5i3PCQBHmpCcMEo0bLB2uhWCNxh2gzo_NV6W4SMp5KSErR1EIEyk4e4ofvihdR7bax6PuGE-LHAsxwQQukHG1AU3DzIR_ILy3eVATJfuedxBS0V9ieM5lajis6SdRBJVU5kxbTcn5VlGWjqCkr786KglsMs"
-                  alt="Alex Johnson"
+                  alt={currentUser?.name || "Student"}
                 />
                 <AvatarFallback className="text-xs bg-[#6C1D5F] text-white">
-                  AJ
+                  {(currentUser?.name || "Student").split(" ").map(n => n[0]).join("").toUpperCase()}
                 </AvatarFallback>
               </Avatar>
             </button>
@@ -536,10 +540,10 @@ export default function StudentTopbar() {
             {/* Profile summary in dropdown */}
             <div className="px-3 py-2.5">
               <p className="text-[13px] font-semibold text-slate-800">
-                Alex Johnson
+                {currentUser?.name || "Student"}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                alex.johnson@university.edu
+                {currentUser?.email || "student@xebia.com"}
               </p>
             </div>
             <DropdownMenuSeparator className="bg-slate-100" />
@@ -597,7 +601,8 @@ export default function StudentTopbar() {
               className="focus:bg-rose-50 focus:text-rose-600 rounded-lg cursor-pointer"
             >
               <Link
-                to="/"
+                to="/login"
+                onClick={logout}
                 className="flex items-center gap-2.5 px-3 py-2 text-[12.5px] font-medium w-full text-slate-700 hover:text-rose-600"
               >
                 <LogOut size={14} className="text-rose-500" />
