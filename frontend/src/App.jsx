@@ -117,7 +117,7 @@ function App() {
     <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading Xebia LMS…</div>}>
       <Routes>
       {/* Open the database-backed course catalog instead of the static marketing mockup. */}
-      <Route path="/" element={<Navigate to="/courses" replace />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />
       
       {/* Manager Console routes */}
