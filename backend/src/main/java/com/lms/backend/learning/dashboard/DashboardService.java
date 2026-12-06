@@ -2,6 +2,7 @@ package com.lms.backend.learning.dashboard;
 
 import java.util.List;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import com.lms.backend.learning.category.CategoryRepository;
@@ -37,23 +38,36 @@ public class DashboardService {
     private final TrainerRepository trainerRepository;
     private final BatchRepository batchRepository;
     private final ApprovalRequestRepository approvalRequestRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public DashboardStatsResponse getDashboardStats() {
+        // Collect the dashboard's ten counters in one DB round-trip. This matters
+        // when MySQL is reached over the remote Pinggy TCP tunnel.
+        String sql = """
+                SELECT
+                    (SELECT COUNT(*) FROM categories) AS total_categories,
+                    (SELECT COUNT(*) FROM courses) AS total_courses,
+                    (SELECT COUNT(*) FROM modules) AS total_modules,
+                    (SELECT COUNT(*) FROM sub_modules) AS total_submodules,
+                    (SELECT COUNT(*) FROM contents) AS total_contents,
+                    (SELECT COUNT(*) FROM student) AS total_students,
+                    (SELECT COUNT(*) FROM student WHERE course IS NOT NULL AND TRIM(course) <> '') AS total_enrollments,
+                    (SELECT COUNT(*) FROM trainer) AS total_instructors,
+                    (SELECT COUNT(*) FROM batch) AS total_batches,
+                    (SELECT COUNT(*) FROM approval_requests) AS pending_approvals
+                """;
 
-        DashboardStatsResponse response = new DashboardStatsResponse();
-
-        response.setTotalCategories(categoryRepository.count());
-        response.setTotalCourses(courseRepository.count());
-        response.setTotalModules(moduleRepository.count());
-        response.setTotalSubmodules(submoduleRepository.count());
-        response.setTotalContents(contentRepository.count());
-        response.setTotalStudents(studentRepository.count());
-        response.setTotalEnrollments(studentRepository.count());
-        response.setTotalInstructors(trainerRepository.count());
-        response.setTotalBatches(batchRepository.count());
-        response.setPendingApprovals(approvalRequestRepository.count());
-
-        return response;
+        return jdbcTemplate.queryForObject(sql, (rs, rowNum) -> new DashboardStatsResponse(
+                rs.getLong("total_categories"),
+                rs.getLong("total_courses"),
+                rs.getLong("total_modules"),
+                rs.getLong("total_submodules"),
+                rs.getLong("total_contents"),
+                rs.getLong("total_students"),
+                rs.getLong("total_enrollments"),
+                rs.getLong("total_instructors"),
+                rs.getLong("total_batches"),
+                rs.getLong("pending_approvals")));
     }
     public List<CourseResponse> getRecentCourses() {
 
@@ -64,25 +78,20 @@ public class DashboardService {
             .toList();
     }
     public List<EnrollmentAnalyticsResponse> getEnrollmentAnalytics(String period) {
+        // The schema stores each student's assigned course, but no enrollment
+        // timestamp. Group the real enrollment records by course rather than
+        // returning fabricated week/month values.
+        String sql = """
+                SELECT COALESCE(NULLIF(TRIM(course), ''), 'Unassigned') AS label,
+                       COUNT(*) AS enrollments
+                FROM student
+                GROUP BY COALESCE(NULLIF(TRIM(course), ''), 'Unassigned')
+                ORDER BY enrollments DESC, label ASC
+                """;
 
-    if ("Weekly".equalsIgnoreCase(period)) {
-
-        return List.of(
-            new EnrollmentAnalyticsResponse("Week 1", 35),
-            new EnrollmentAnalyticsResponse("Week 2", 52),
-            new EnrollmentAnalyticsResponse("Week 3", 41),
-            new EnrollmentAnalyticsResponse("Week 4", 67)
-        );
+        return jdbcTemplate.query(sql, (rs, rowNum) ->
+                new EnrollmentAnalyticsResponse(rs.getString("label"), rs.getLong("enrollments")));
     }
-
-    return List.of(
-        new EnrollmentAnalyticsResponse("Jan", 20),
-        new EnrollmentAnalyticsResponse("Feb", 35),
-        new EnrollmentAnalyticsResponse("Mar", 28),
-        new EnrollmentAnalyticsResponse("Apr", 42),
-        new EnrollmentAnalyticsResponse("May", 50)
-    );
-}
 }
 
 

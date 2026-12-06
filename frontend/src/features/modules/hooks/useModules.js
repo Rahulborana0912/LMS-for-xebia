@@ -42,29 +42,47 @@ export default function useModules() {
   };
 
   async function loadCourses() {
+    setLoading(true);
     try {
-      const data = await courseService.getAllCourses();
-      setCourses(data || []);
+      const [coursesData, allModules, allSubModules] = await Promise.all([
+        courseService.getAllCourses(),
+        moduleService.getAllModules(),
+        subModuleService.getAllSubModules(),
+      ]);
+      const availableCourses = coursesData || [];
+      setCourses(availableCourses);
 
-      // Check if courseId is passed through navigation state or search params
+      // Honor an explicitly requested course; otherwise choose one that already
+      // has curriculum so existing module/submodule records appear on first load.
       const stateCourseId = location.state?.courseId || location.state?.selectedCourseId || location.state?.id;
-      
       const searchParams = new URLSearchParams(location.search);
       const queryCourseId = searchParams.get("courseId") || searchParams.get("id");
-      
-      const targetCourseId = stateCourseId || queryCourseId;
+      const firstCurriculumCourseId = (allModules || []).find((module) => module.courseId != null)?.courseId;
+      const targetCourseId = stateCourseId || queryCourseId || firstCurriculumCourseId || availableCourses[0]?.id;
 
-      if (targetCourseId) {
-        const idStr = String(targetCourseId);
-        setSelectedCourseId(idStr);
-        loadCurriculum(idStr);
-      } else {
+      if (!targetCourseId) {
         setSelectedCourseId("");
-        loadCurriculum("");
+        setModules([]);
+        setSubmodules(allSubModules || []);
+        setActiveModuleId(null);
+        return;
       }
+
+      const idStr = String(targetCourseId);
+      const selectedModules = (allModules || []).filter((module) => String(module.courseId) === idStr);
+      setSelectedCourseId(idStr);
+      const availableSubModules = allSubModules || [];
+      const firstModuleWithChildren = selectedModules.find((module) =>
+        availableSubModules.some((submodule) => String(submodule.moduleId) === String(module.id))
+      );
+      setModules(selectedModules);
+      setSubmodules(availableSubModules);
+      setActiveModuleId((firstModuleWithChildren || selectedModules[0])?.id ?? null);
     } catch (err) {
       console.error(err);
-      showToast("Failed to load courses.", "error");
+      showToast("Failed to load courses and curriculum.", "error");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -94,7 +112,10 @@ export default function useModules() {
         if (activeModuleId && filteredModules.some((m) => m.id === activeModuleId)) {
           // Keep active module
         } else {
-          setActiveModuleId(filteredModules[0].id);
+          const firstModuleWithChildren = filteredModules.find((module) =>
+            allSubModules.some((submodule) => String(submodule.moduleId) === String(module.id))
+          );
+          setActiveModuleId((firstModuleWithChildren || filteredModules[0]).id);
         }
       } else {
         setActiveModuleId(null);

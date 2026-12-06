@@ -1,0 +1,26 @@
+# Java / Maven
+**/target/
+**/build/
+
+# Frontend dependencies and build output
+**/node_modules/
+**/dist/
+
+# Local databases and runtime uploads (never commit app data)
+backend/data/
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.mv.db
+*.trace.db
+
+# Local secrets and per-machine settings
+.env.local
+.env.*.local
+backend/.env
+backend/.env.*
+
+# IDE / OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

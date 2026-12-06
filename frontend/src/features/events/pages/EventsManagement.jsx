@@ -87,8 +87,8 @@ export default function EventsManagement() {
     if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://") || imageUrl.startsWith("data:")) {
       return imageUrl;
     }
-    const backendUrl = "http://localhost:8080";
-    return `${backendUrl}${imageUrl}`;
+    // Keep relative /uploads paths on the preview origin so the configured proxy serves them.
+    return imageUrl;
   };
 
   // Filter events locally by active tab and search query

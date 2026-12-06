@@ -1,125 +1,123 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import Landing from "@/features/landing/pages/Landing";
-import Login from "@/features/auth/pages/Login";
+const Login = lazy(() => import("@/features/auth/pages/Login"));
 
 // Manager features
-import ManagerLayout from "@/app/layouts/ManagerLayout";
-import ManagerDashboard from "@/features/manager/pages/ManagerDashboard";
-import LearningDashboard from "@/features/manager/pages/LearningDashboard";
+const ManagerLayout = lazy(() => import("@/app/layouts/ManagerLayout"));
+const ManagerDashboard = lazy(() => import("@/features/manager/pages/ManagerDashboard"));
+const LearningDashboard = lazy(() => import("@/features/manager/pages/LearningDashboard"));
 
-import CoursesManagement from "@/features/manager/pages/CoursesManagement";
-import ReportsAnalytics from "@/features/manager/pages/ReportsAnalytics";
-import CategoriesManagement from "@/features/manager/pages/CategoriesManagement";
-import TrainersManagement from "@/features/manager/pages/TrainersManagement";
-import LearnersManagement from "@/features/manager/pages/LearnersManagement";
-import Assessments from "@/features/manager/pages/Assessments";
-import ManagerSettings from "@/features/manager/pages/Settings";
-import BatchManagement from "@/features/manager/pages/BatchManagement";
-import ApprovalCenter from "@/features/manager/pages/ApprovalCenter";
+const CoursesManagement = lazy(() => import("@/features/manager/pages/CoursesManagement"));
+const ReportsAnalytics = lazy(() => import("@/features/manager/pages/ReportsAnalytics"));
+const CategoriesManagement = lazy(() => import("@/features/manager/pages/CategoriesManagement"));
+const TrainersManagement = lazy(() => import("@/features/manager/pages/TrainersManagement"));
+const LearnersManagement = lazy(() => import("@/features/manager/pages/LearnersManagement"));
+const Assessments = lazy(() => import("@/features/manager/pages/Assessments"));
+const ManagerSettings = lazy(() => import("@/features/manager/pages/Settings"));
+const BatchManagement = lazy(() => import("@/features/manager/pages/BatchManagement"));
+const ApprovalCenter = lazy(() => import("@/features/manager/pages/ApprovalCenter"));
 
 // Admin features
-import Dashboard from "@/features/admin/pages/Dashboard";
-import Learners from "@/features/admin/pages/Learners";
-import Settings from "@/features/admin/pages/Settings";
+const Dashboard = lazy(() => import("@/features/admin/pages/Dashboard"));
+const Learners = lazy(() => import("@/features/admin/pages/Learners"));
+const Settings = lazy(() => import("@/features/admin/pages/Settings"));
 
 // Categories Feature
-import Categories from "@/features/categories/pages/Categories";
-import CategoryDetail from "@/features/categories/pages/CategoryDetail";
-import CreateCategory from "@/features/categories/pages/CreateCategory";
+const Categories = lazy(() => import("@/features/categories/pages/Categories"));
+const CategoryDetail = lazy(() => import("@/features/categories/pages/CategoryDetail"));
+const CreateCategory = lazy(() => import("@/features/categories/pages/CreateCategory"));
 
 // Courses Feature
-import Courses from "@/features/courses/pages/Courses";
-import CreateCourse from "@/features/courses/pages/CreateCourse";
-import CurriculumBuilder from "@/features/courses/pages/CurriculumBuilder";
+const Courses = lazy(() => import("@/features/courses/pages/Courses"));
+const CreateCourse = lazy(() => import("@/features/courses/pages/CreateCourse"));
+const CurriculumBuilder = lazy(() => import("@/features/courses/pages/CurriculumBuilder"));
 
 // Modules Feature
-import ModuleManagement from "@/features/modules/pages/Modules";
+const ModuleManagement = lazy(() => import("@/features/modules/pages/Modules"));
 
 // Content Feature
-import ContentLibrary from "@/features/content/pages/ContentLibrary";
+const ContentLibrary = lazy(() => import("@/features/content/pages/ContentLibrary"));
 
 // Assignments Feature
-import ManagerAssignmentDashboard from "@/features/assignments/pages/ManagerAssignmentDashboard";
-import CreateAssignment from "@/features/assignments/pages/CreateAssignment";
-import SubmissionReview from "@/features/assignments/pages/SubmissionReview";
-import Gradebook from "@/features/assignments/pages/Gradebook";
-import StudentAssignmentDashboard from "@/features/assignments/pages/StudentAssignmentDashboard";
-import StudentAssignmentDetails from "@/features/assignments/pages/StudentAssignmentDetails";
-import StudentMySubmissions from "@/features/assignments/pages/StudentMySubmissions";
-import StudentAssignmentResult from "@/features/assignments/pages/StudentAssignmentResult";
+const ManagerAssignmentDashboard = lazy(() => import("@/features/assignments/pages/ManagerAssignmentDashboard"));
+const CreateAssignment = lazy(() => import("@/features/assignments/pages/CreateAssignment"));
+const SubmissionReview = lazy(() => import("@/features/assignments/pages/SubmissionReview"));
+const Gradebook = lazy(() => import("@/features/assignments/pages/Gradebook"));
+const StudentAssignmentDashboard = lazy(() => import("@/features/assignments/pages/StudentAssignmentDashboard"));
+const StudentAssignmentDetails = lazy(() => import("@/features/assignments/pages/StudentAssignmentDetails"));
+const StudentMySubmissions = lazy(() => import("@/features/assignments/pages/StudentMySubmissions"));
+const StudentAssignmentResult = lazy(() => import("@/features/assignments/pages/StudentAssignmentResult"));
 
 // Quizzes Feature
-import QuizDashboard from "@/features/quizzes/pages/QuizDashboard";
-import ImportQuiz from "@/features/quizzes/pages/ImportQuiz";
-import StudentQuizDashboard from "@/features/quizzes/pages/StudentQuizDashboard";
-import StudentQuizPlayer from "@/features/quizzes/pages/StudentQuizPlayer";
-import StudentQuizResult from "@/features/quizzes/pages/StudentQuizResult";
+const QuizDashboard = lazy(() => import("@/features/quizzes/pages/QuizDashboard"));
+const ImportQuiz = lazy(() => import("@/features/quizzes/pages/ImportQuiz"));
+const StudentQuizDashboard = lazy(() => import("@/features/quizzes/pages/StudentQuizDashboard"));
+const StudentQuizPlayer = lazy(() => import("@/features/quizzes/pages/StudentQuizPlayer"));
+const StudentQuizResult = lazy(() => import("@/features/quizzes/pages/StudentQuizResult"));
 
 // Batches Feature
-import BatchDashboard from "@/features/batches/pages/BatchDashboard";
-import CreateBatch from "@/features/batches/pages/CreateBatch";
+const BatchDashboard = lazy(() => import("@/features/batches/pages/BatchDashboard"));
+const CreateBatch = lazy(() => import("@/features/batches/pages/CreateBatch"));
 
 // Trainer Feature
-import TrainerDashboard from "@/features/trainer/pages/TrainerDashboard";
+const TrainerDashboard = lazy(() => import("@/features/trainer/pages/TrainerDashboard"));
 
 // Events Feature
-import EventsManagement from "@/features/events/pages/EventsManagement";
-import CreateEvent from "@/features/events/pages/CreateEvent";
-import EventRegistrations from "@/features/events/pages/EventRegistrations";
-import EventsCatalog from "@/features/events/pages/EventsCatalog";
-import EventDetail from "@/features/events/pages/EventDetail";
+const EventsManagement = lazy(() => import("@/features/events/pages/EventsManagement"));
+const CreateEvent = lazy(() => import("@/features/events/pages/CreateEvent"));
+const EventRegistrations = lazy(() => import("@/features/events/pages/EventRegistrations"));
+const EventsCatalog = lazy(() => import("@/features/events/pages/EventsCatalog"));
+const EventDetail = lazy(() => import("@/features/events/pages/EventDetail"));
 
 // Analytics Feature
-import {
-  ExecutiveSummary,
-  TrainingEffectiveness,
-  ProjectLearningInvestment,
-  FresherJourney,
-  SkillGap,
-  PredictiveAnalytics,
-  LearningCoverage,
-  LearningHours,
-  LearningCategories,
-  LearningTrends,
-  AITransformation,
-  Certifications,
-  FlagshipPrograms,
-  LearningChampions
-} from "@/features/analytics/pages";
+const ExecutiveSummary = lazy(() => import("@/features/analytics/pages/ExecutiveSummary"));
+const TrainingEffectiveness = lazy(() => import("@/features/analytics/pages/TrainingEffectiveness"));
+const ProjectLearningInvestment = lazy(() => import("@/features/analytics/pages/ProjectLearningInvestment"));
+const FresherJourney = lazy(() => import("@/features/analytics/pages/FresherJourney"));
+const SkillGap = lazy(() => import("@/features/analytics/pages/SkillGap"));
+const PredictiveAnalytics = lazy(() => import("@/features/analytics/pages/PredictiveAnalytics"));
+const LearningCoverage = lazy(() => import("@/features/analytics/pages/LearningCoverage"));
+const LearningHours = lazy(() => import("@/features/analytics/pages/LearningHours"));
+const LearningCategories = lazy(() => import("@/features/analytics/pages/LearningCategories"));
+const LearningTrends = lazy(() => import("@/features/analytics/pages/LearningTrends"));
+const AITransformation = lazy(() => import("@/features/analytics/pages/AITransformation"));
+const Certifications = lazy(() => import("@/features/analytics/pages/Certifications"));
+const FlagshipPrograms = lazy(() => import("@/features/analytics/pages/FlagshipPrograms"));
+const LearningChampions = lazy(() => import("@/features/analytics/pages/LearningChampions"));
 
-import StudentLayout from "@/app/layouts/StudentLayout";
-import AnalyticsExplorerLayout from "@/features/analytics/components/layout/AnalyticsExplorerLayout";
+const StudentLayout = lazy(() => import("@/app/layouts/StudentLayout"));
+const AnalyticsExplorerLayout = lazy(() => import("@/features/analytics/components/layout/AnalyticsExplorerLayout"));
 
 // Student Feature Pages
-import {
-  StudentDashboard,
-  StudentCourses,
-  StudentCalendar,
-  StudentAssessments,
-  StudentGrades,
-  StudentAnalytics,
-  StudentProfile,
-  StudentSettings,
-  StudentDownloads,
-  StudentAssistant,
-  StudentNotifications
-} from "@/features/student/pages";
+const StudentDashboard = lazy(() => import("@/features/student/pages/StudentDashboard"));
+const StudentCourses = lazy(() => import("@/features/student/pages/StudentCourses"));
+const StudentCalendar = lazy(() => import("@/features/student/pages/StudentCalendar"));
+const StudentAssessments = lazy(() => import("@/features/student/pages/StudentAssessments"));
+const StudentGrades = lazy(() => import("@/features/student/pages/StudentGrades"));
+const StudentAnalytics = lazy(() => import("@/features/student/pages/StudentAnalytics"));
+const StudentProfile = lazy(() => import("@/features/student/pages/StudentProfile"));
+const StudentSettings = lazy(() => import("@/features/student/pages/StudentSettings"));
+const StudentDownloads = lazy(() => import("@/features/student/pages/StudentDownloads"));
+const StudentAssistant = lazy(() => import("@/features/student/pages/StudentAssistant"));
+const StudentNotifications = lazy(() => import("@/features/student/pages/StudentNotifications"));
 
 // Student Course Detail Pages
-import StudentCourseOverview from "@/features/student/pages/StudentCourseOverview";
-import StudentModuleDetail from "@/features/student/pages/StudentModuleDetail";
-import StudentLessonDetail from "@/features/student/pages/StudentLessonDetail";
-import StudentCourseCompletion from "@/features/student/pages/StudentCourseCompletion";
+const StudentCourseOverview = lazy(() => import("@/features/student/pages/StudentCourseOverview"));
+const StudentModuleDetail = lazy(() => import("@/features/student/pages/StudentModuleDetail"));
+const StudentLessonDetail = lazy(() => import("@/features/student/pages/StudentLessonDetail"));
+const StudentCourseCompletion = lazy(() => import("@/features/student/pages/StudentCourseCompletion"));
 
 // Additional Portal Notifications Pages
-import AdminNotifications from "@/features/admin/pages/AdminNotifications";
-import ManagerNotifications from "@/features/manager/pages/ManagerNotifications";
-import TrainerNotifications from "@/features/trainer/pages/TrainerNotifications";
+const AdminNotifications = lazy(() => import("@/features/admin/pages/AdminNotifications"));
+const ManagerNotifications = lazy(() => import("@/features/manager/pages/ManagerNotifications"));
+const TrainerNotifications = lazy(() => import("@/features/trainer/pages/TrainerNotifications"));
  
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
+    <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading Xebia LMS…</div>}>
+      <Routes>
+      {/* Open the database-backed course catalog instead of the static marketing mockup. */}
+      <Route path="/" element={<Navigate to="/courses" replace />} />
       <Route path="/login" element={<Login />} />
       
       {/* Manager Console routes */}
@@ -259,7 +257,8 @@ function App() {
       <Route path="/flagship-programs" element={<Navigate to="/analytics/flagship-programs" replace />} />
       <Route path="/learning-champions" element={<Navigate to="/analytics/learning-champions" replace />} />
 
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

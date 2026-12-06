@@ -11,27 +11,47 @@ import {
   Heart,
   ChevronRight,
 } from "lucide-react";
-import courseService from "@/features/courses/services/courseService";
-
 export default function StudentCourses() {
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all', 'in_progress', 'completed', 'bookmarked'
   const [favorites, setFavorites] = useState({});
 
+  const fetchCourses = async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      // Use the same-origin Vite/API proxy so the preview browser never calls its own localhost.
+      const response = await fetch("/api/courses", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`Courses API returned HTTP ${response.status}`);
+
+      const payload = await response.json();
+      const records = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.data?.data)
+        ? payload.data.data
+        : null;
+
+      if (!records) throw new Error("Courses API response did not contain a course list.");
+      setCourses(records.filter((course) => course && course.id != null));
+    } catch (err) {
+      console.error("Failed to load student courses:", err);
+      setCourses([]);
+      setLoadError(err?.message || "Could not load courses. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchCourses = async () => {
-      try {
-        const data = await courseService.getAllCourses();
-        setCourses(data || []);
-      } catch (err) {
-        console.error("Failed to load student courses:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchCourses();
   }, []);
 
@@ -144,6 +164,19 @@ export default function StudentCourses() {
           {[1, 2, 3].map((i) => (
             <div key={i} className="animate-pulse bg-white border border-slate-200 rounded-2xl h-[300px] p-6 space-y-4" />
           ))}
+        </div>
+      ) : loadError ? (
+        <div className="bg-white border border-rose-200 rounded-2xl p-10 text-center max-w-[560px] mx-auto shadow-sm">
+          <BookOpen size={36} className="mx-auto text-rose-300 mb-4" />
+          <h4 className="text-[14px] font-bold text-slate-700">Courses could not be loaded</h4>
+          <p className="text-[12px] text-slate-500 mt-2 max-w-[420px] mx-auto leading-relaxed">{loadError}</p>
+          <button
+            type="button"
+            onClick={fetchCourses}
+            className="mt-5 px-4 py-2 rounded-lg bg-[#6C1D5F] text-white text-xs font-bold hover:bg-[#521347]"
+          >
+            Retry
+          </button>
         </div>
       ) : filteredCourses.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center max-w-[500px] mx-auto shadow-sm">

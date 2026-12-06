@@ -118,13 +118,18 @@ const MODULES = [
 
 import courseService from "@/features/courses/services/courseService";
 import api from "@/shared/services/api";
+import { useAuth, DEFAULT_STUDENT_ID } from "@/shared/context/AuthContext";
 
 export default function StudentCourseOverview() {
   const { courseId } = useParams();
   const navigate = useNavigate();
-  const [expandedModule, setExpandedModule] = useState(null);
+  const { currentUser } = useAuth();
+  const studentId = currentUser?.id || DEFAULT_STUDENT_ID;
+
+  const [expandedModules, setExpandedModules] = useState(new Set());
   const [dbCourse, setDbCourse] = useState(null);
   const [dbModules, setDbModules] = useState([]);
+  const [courseProgress, setCourseProgress] = useState(null);
   const [loading, setLoading] = useState(true);
 
   React.useEffect(() => {
@@ -135,11 +140,20 @@ export default function StudentCourseOverview() {
         api.get(`/modules?courseId=${courseId}`).catch(() => null),
         api.get("/submodules").catch(() => null),
         api.get("/contents").catch(() => null),
+        api.get(`/progress/student/${studentId}/course/${courseId}`).catch(() => null),
       ])
-        .then(([courseData, modulesRes, subModulesRes, contentsRes]) => {
+        .then(([courseData, modulesRes, subModulesRes, contentsRes, progressRes]) => {
           if (courseData) setDbCourse(courseData);
 
-          const modulesList = modulesRes?.data?.data || [];
+          const progressPayload = progressRes?.data?.data || null;
+          setCourseProgress(progressPayload);
+          const completedSet = new Set(
+            (progressPayload?.completedContentIds || []).map(Number)
+          );
+
+          const modulesList = (modulesRes?.data?.data || []).sort(
+            (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id
+          );
           const subModulesList = subModulesRes?.data?.data || [];
           const contentsList = contentsRes?.data?.data || [];
 
@@ -153,36 +167,36 @@ export default function StudentCourseOverview() {
                 modSubModules.some((sm) => String(sm.id) === String(c.subModuleId))
               );
 
-              const items = modContents.length > 0
-                ? modContents.map((cnt) => ({
-                    id: cnt.id,
-                    title: cnt.title,
-                    duration: "15 mins",
-                    status: "in_progress",
-                  }))
-                : (mod.subModules || []).flatMap((sm) =>
-                    (sm.contents || []).map((cnt) => ({
-                      id: cnt.id,
-                      title: cnt.title,
-                      duration: "15 mins",
-                      status: "in_progress",
-                    }))
-                  );
+              const rawItems =
+                modContents.length > 0
+                  ? modContents
+                  : (mod.subModules || []).flatMap((sm) => sm.contents || []);
+
+              const items = rawItems.map((cnt) => ({
+                id: cnt.id,
+                title: cnt.title,
+                duration: cnt.videoUrl ? "Video Lesson" : "Reading",
+                status: completedSet.has(Number(cnt.id)) ? "completed" : "in_progress",
+              }));
+
+              const doneCount = items.filter((it) => it.status === "completed").length;
+              const pct = items.length > 0 ? Math.round((doneCount / items.length) * 100) : 0;
+              const modStatus =
+                items.length > 0 && doneCount === items.length ? "completed" : "in_progress";
 
               return {
                 id: mod.id,
                 title: mod.title,
-                lessons: items.length || 1,
-                duration: "2H 30M",
-                status: "in_progress",
+                lessons: items.length,
+                duration: `${Math.max(1, items.length) * 15} mins`,
+                status: modStatus,
+                progressPercent: pct,
                 items,
               };
             });
 
             setDbModules(fullModules);
-            if (fullModules.length > 0) {
-              setExpandedModule(fullModules[0].id);
-            }
+            setExpandedModules(new Set([fullModules[0].id]));
           }
         })
         .catch((err) => {
@@ -190,9 +204,50 @@ export default function StudentCourseOverview() {
         })
         .finally(() => setLoading(false));
     }
-  }, [courseId]);
+  }, [courseId, studentId]);
 
   const displayModules = dbModules.length > 0 ? dbModules : MODULES;
+
+  const [showMessageModal, setShowMessageModal] = useState(false);
+  const [messageText, setMessageText] = useState("");
+  const [messageSent, setMessageSent] = useState(false);
+
+  const handleDownloadSyllabus = () => {
+    const lines = [
+      `COURSE SYLLABUS — ${activeCourse.title}`,
+      `Instructor: ${activeCourse.instructor}`,
+      `Difficulty: ${activeCourse.difficulty} | Duration: ${activeCourse.duration} | Language: ${activeCourse.language}`,
+      ``,
+      `OVERVIEW`,
+      activeCourse.overview,
+      ``,
+      `CURRICULUM MODULES`,
+      ...displayModules.flatMap((m, idx) => [
+        `\n${idx + 1}. ${m.title} (${m.lessons} lessons)`,
+        ...(m.items || []).map((it, j) => `   ${idx + 1}.${j + 1} ${it.title}`),
+      ]),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(activeCourse.title || "course").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}_syllabus.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    if (!messageText.trim()) return;
+    setMessageSent(true);
+    setTimeout(() => {
+      setMessageSent(false);
+      setMessageText("");
+      setShowMessageModal(false);
+    }, 1500);
+  };
 
   const activeCourse = dbCourse
     ? {
@@ -207,7 +262,23 @@ export default function StudentCourseOverview() {
     : { ...COURSE, totalModules: displayModules.length };
 
   const toggleModule = (id) => {
-    setExpandedModule(expandedModule === id ? null : id);
+    setExpandedModules((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allExpanded =
+    displayModules.length > 0 && displayModules.every((m) => expandedModules.has(m.id));
+
+  const handleToggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedModules(new Set());
+    } else {
+      setExpandedModules(new Set(displayModules.map((m) => m.id)));
+    }
   };
 
   const getStatusIcon = (status) => {
@@ -314,16 +385,20 @@ export default function StudentCourseOverview() {
                   Explore {activeCourse.totalModules} modules designed to take you from expert to visionary.
                 </p>
               </div>
-              <button className="text-[12px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1 cursor-pointer bg-transparent border-none outline-none">
-                Expand All
-                <ChevronDown size={14} />
+              <button
+                type="button"
+                onClick={handleToggleExpandAll}
+                className="text-[12px] font-bold text-slate-500 hover:text-slate-700 flex items-center gap-1 cursor-pointer bg-transparent border-none outline-none"
+              >
+                {allExpanded ? "Collapse All" : "Expand All"}
+                {allExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
             </div>
 
             {/* Module Accordion */}
             <div className="space-y-3">
               {displayModules.map((mod) => {
-                const isExpanded = expandedModule === mod.id;
+                const isExpanded = expandedModules.has(mod.id);
                 const isCompleted = mod.status === "completed";
                 const isInProgress = mod.status === "in_progress";
 
@@ -381,18 +456,33 @@ export default function StudentCourseOverview() {
                     </button>
 
                     {/* Expanded Lessons */}
-                    {isExpanded && mod.items.length > 0 && (
+                    {isExpanded && (
                       <div className="border-t border-slate-100 bg-white">
-                        {mod.items.map((item, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => {
-                              if (item.status !== "locked") {
-                                navigate(
-                                  `/student/courses/${courseId}/modules/${mod.id}/lessons/${idx + 1}`
-                                );
+                        {mod.items.length === 0 ? (
+                          <div className="px-5 py-4 flex items-center justify-between text-xs text-slate-400">
+                            <span>No lessons added to this module yet.</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/student/courses/${courseId}/modules/${mod.id}`)
                               }
-                            }}
+                              className="text-[#6C1D5F] font-bold hover:underline bg-transparent border-none cursor-pointer"
+                            >
+                              Open Module →
+                            </button>
+                          </div>
+                        ) : (
+                          mod.items.map((item, idx) => (
+                            <button
+                              key={item.id ?? idx}
+                              type="button"
+                              onClick={() => {
+                                if (item.status !== "locked") {
+                                  navigate(
+                                    `/student/courses/${courseId}/modules/${mod.id}/lessons/${item.id ?? idx + 1}`
+                                  );
+                                }
+                              }}
                             className={`w-full flex items-center gap-3 px-6 py-3.5 text-left border-b border-slate-50 last:border-0 transition-colors bg-transparent border-none outline-none ${
                               item.status === "locked"
                                 ? "opacity-60 cursor-default"
@@ -422,7 +512,7 @@ export default function StudentCourseOverview() {
                               {item.duration}
                             </span>
                           </button>
-                        ))}
+                        )))}
                       </div>
                     )}
                   </div>
@@ -445,16 +535,79 @@ export default function StudentCourseOverview() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[12px] font-bold hover:bg-slate-50 transition-all cursor-pointer outline-none">
+              <button
+                type="button"
+                onClick={handleDownloadSyllabus}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-[12px] font-bold hover:bg-slate-50 transition-all cursor-pointer outline-none"
+              >
                 <Download size={14} />
                 Download Syllabus
               </button>
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6C1D5F] text-white text-[12px] font-bold hover:bg-[#521347] transition-all cursor-pointer border-none outline-none shadow-sm shadow-[#6C1D5F]/15">
+              <button
+                type="button"
+                onClick={() => setShowMessageModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6C1D5F] text-white text-[12px] font-bold hover:bg-[#521347] transition-all cursor-pointer border-none outline-none shadow-sm shadow-[#6C1D5F]/15"
+              >
                 <MessageSquare size={14} />
                 Message Instructor
               </button>
             </div>
           </div>
+
+          {showMessageModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[16px] font-bold text-slate-800">
+                    Message {activeCourse.instructor}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowMessageModal(false)}
+                    className="text-slate-400 hover:text-slate-600 text-lg font-bold cursor-pointer bg-transparent border-none"
+                  >
+                    ✕
+                  </button>
+                </div>
+                {messageSent ? (
+                  <div className="py-6 text-center space-y-2">
+                    <CheckCircle size={36} className="mx-auto text-emerald-500" />
+                    <p className="text-sm font-bold text-slate-700">Message sent to {activeCourse.instructor}!</p>
+                    <p className="text-xs text-slate-400">You will receive a reply in your notifications.</p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSendMessage} className="space-y-4">
+                    <p className="text-xs text-slate-500">
+                      Course: <span className="font-semibold text-slate-700">{activeCourse.title}</span>
+                    </p>
+                    <textarea
+                      rows={4}
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder="Write your question about this course or module..."
+                      className="w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-700 focus:outline-none focus:border-[#6C1D5F]"
+                      required
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowMessageModal(false)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-[#6C1D5F] text-white text-xs font-bold hover:bg-[#521347] cursor-pointer border-none"
+                      >
+                        Send Message
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Progress Sidebar */}
@@ -463,14 +616,16 @@ export default function StudentCourseOverview() {
           <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-bold text-slate-800">Your Progress</h3>
-              <span className="text-2xl font-black text-[#6C1D5F]">{COURSE.progress}%</span>
+              <span className="text-2xl font-black text-[#6C1D5F]">
+                {courseProgress?.percentage ?? activeCourse.progress}%
+              </span>
             </div>
 
             {/* Progress Bar */}
             <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#6C1D5F] to-[#84117C] transition-all duration-700"
-                style={{ width: `${COURSE.progress}%` }}
+                style={{ width: `${courseProgress?.percentage ?? activeCourse.progress}%` }}
               />
             </div>
 

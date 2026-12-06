@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Target, FileText, Users, Award, UserCheck, TrendingUp, TrendingDown } from "lucide-react";
 import dashboardService from "@/features/dashboard/services/dashboardService";
 
@@ -45,7 +45,7 @@ const CARDS = [
   },
   {
     key: "totalEnrollments",
-    label: "Total Enrollments",
+    label: "Course Assignments",
     icon: Award,
     iconBg: "bg-purple-50",
     iconColor: "text-purple-600",
@@ -65,8 +65,9 @@ export default function StatsGrid() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [autoRetryCount, setAutoRetryCount] = useState(0);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
       setError(false);
@@ -78,11 +79,22 @@ export default function StatsGrid() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
+
+  // The remote MySQL tunnel can briefly drop a connection. Retry a couple of
+  // times automatically so a transient failure doesn't leave the dashboard blank.
+  useEffect(() => {
+    if (!error || autoRetryCount >= 2) return undefined;
+    const timer = window.setTimeout(() => {
+      setAutoRetryCount((count) => count + 1);
+      load();
+    }, 2500 * (autoRetryCount + 1));
+    return () => window.clearTimeout(timer);
+  }, [error, autoRetryCount, load]);
 
   if (loading) {
     return (
@@ -108,7 +120,7 @@ export default function StatsGrid() {
       <div className="bg-red-50 border border-red-200 rounded-xl p-5 text-center flex flex-col items-center justify-center gap-2">
         <span className="text-[13px] font-semibold text-red-700">Failed to load statistics.</span>
         <button
-          onClick={load}
+          onClick={() => { setAutoRetryCount(0); load(); }}
           className="px-3.5 py-1.5 rounded-md text-[12px] font-bold text-white bg-[#6C1D5F] hover:bg-[#4A1E47] transition-colors cursor-pointer"
         >
           Retry

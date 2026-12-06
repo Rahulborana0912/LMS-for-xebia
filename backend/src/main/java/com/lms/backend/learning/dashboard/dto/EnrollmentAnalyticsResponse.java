@@ -2,23 +2,23 @@ package com.lms.backend.learning.dashboard.dto;
 
 public class EnrollmentAnalyticsResponse {
 
-    private String month;
+    private String label;
     private long enrollments;
 
     public EnrollmentAnalyticsResponse() {
     }
 
-    public EnrollmentAnalyticsResponse(String month, long enrollments) {
-        this.month = month;
+    public EnrollmentAnalyticsResponse(String label, long enrollments) {
+        this.label = label;
         this.enrollments = enrollments;
     }
 
-    public String getMonth() {
-        return month;
+    public String getLabel() {
+        return label;
     }
 
-    public void setMonth(String month) {
-        this.month = month;
+    public void setLabel(String label) {
+        this.label = label;
     }
 
     public long getEnrollments() {

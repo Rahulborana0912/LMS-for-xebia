@@ -11,6 +11,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -100,21 +104,12 @@ public class AssignmentService {
                 boolean isOverdue = false;
                 if (a.getDueDate() != null && !a.getDueDate().isEmpty()) {
                     try {
-                        String dueDateString = a.getDueDate();
-                        LocalDateTime dueDateTime;
-                        if (dueDateString.contains("T")) {
-                            dueDateTime = Instant.parse(dueDateString)
-                                    .atZone(ZoneId.systemDefault())
-                                    .toLocalDateTime();
-                        } else {
-                            LocalDate dueDate = LocalDate.parse(dueDateString);
-                            dueDateTime = dueDate.atTime(23, 59, 59, 999);
-                        }
+                        LocalDateTime dueDateTime = parseDueDateTime(a.getDueDate());
                         if (LocalDateTime.now().isAfter(dueDateTime)) {
                             isOverdue = true;
                         }
-                    } catch (Exception e) {
-                        e.printStackTrace();
+                    } catch (DateTimeParseException ignored) {
+                        // Keep an unrecognized legacy date from breaking assignment listing.
                     }
                 }
 
@@ -287,6 +282,28 @@ public class AssignmentService {
 
     // -----------------------------
     // Assignment Status Logic
+    private LocalDateTime parseDueDateTime(String value) {
+        String date = value == null ? "" : value.trim();
+        if (date.contains("T")) {
+            try {
+                return Instant.parse(date).atZone(ZoneId.systemDefault()).toLocalDateTime();
+            } catch (DateTimeParseException ignored) {
+                try {
+                    return OffsetDateTime.parse(date).toLocalDateTime();
+                } catch (DateTimeParseException ignoredOffset) {
+                    return LocalDateTime.parse(date);
+                }
+            }
+        }
+
+        try {
+            return LocalDate.parse(date).atTime(23, 59, 59);
+        } catch (DateTimeParseException ignored) {
+            return LocalDate.parse(date, DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
+                    .atTime(23, 59, 59);
+        }
+    }
+
     // -----------------------------
     private void updateAssignmentStatusBasedOnDueDate(
             Assignment assignment
@@ -309,30 +326,7 @@ public class AssignmentService {
                 return;
             }
 
-            String dueDateString =
-                    assignment.getDueDate();
-
-            LocalDateTime dueDateTime;
-
-            // ISO datetime
-            if (dueDateString.contains("T")) {
-
-                dueDateTime =
-                        Instant.parse(dueDateString)
-                                .atZone(
-                                        ZoneId.systemDefault()
-                                )
-                                .toLocalDateTime();
-
-            } else {
-
-                // yyyy-MM-dd
-                LocalDate dueDate =
-                        LocalDate.parse(dueDateString);
-
-                dueDateTime =
-                        dueDate.atTime(23, 59);
-            }
+            LocalDateTime dueDateTime = parseDueDateTime(assignment.getDueDate());
 
             LocalDateTime now =
                     LocalDateTime.now();
@@ -351,10 +345,8 @@ public class AssignmentService {
                 );
             }
 
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
+        } catch (RuntimeException ignored) {
+            // A malformed legacy due date should not prevent assignments from loading.
             assignment.setStatus("Active");
         }
     }

@@ -7,6 +7,7 @@ export default function useCourses() {
   const [courses, setCourses]           = useState([]);
   const [categories, setCategories]     = useState([]);
   const [loading, setLoading]           = useState(true);
+  const [loadError, setLoadError]       = useState(null);
   const [searchQuery, setSearch]        = useState("");
   const [activeTab, setActiveTab]       = useState(0);
   const [selectedCat, setSelectedCat]   = useState("All");
@@ -29,6 +30,7 @@ export default function useCourses() {
 
   async function loadData() {
     setLoading(true);
+    setLoadError(null);
     try {
       const [coursesData, catsData] = await Promise.all([
         courseService.getAllCourses(),
@@ -62,6 +64,7 @@ export default function useCourses() {
     } catch (err) {
       console.error("Failed to load courses:", err);
       setCourses([]);
+      setLoadError("Courses could not be loaded from the server. Check the connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -193,6 +196,7 @@ export default function useCourses() {
     courses,
     categories,
     loading,
+    loadError,
     searchQuery,
     setSearch,
     activeTab,

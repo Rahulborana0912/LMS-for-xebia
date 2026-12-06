@@ -138,21 +138,17 @@ public class EventController {
     @PostMapping("/{id}/register")
     public ResponseEntity<ApiResponse<EventRegistration>> registerStudent(
             @PathVariable String id,
-            @RequestParam(required = false) String studentId) {
-        
-        String targetStudentId = (studentId != null && !studentId.trim().isEmpty()) ? studentId : "s4";
+            @RequestParam(required = false) String studentId,
+            @RequestBody(required = false) Map<String, String> body) {
 
-        try {
-            EventRegistration registration = eventService.registerStudent(id, targetStudentId);
-            return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>(registration));
-        } catch (Exception e) {
-            EventRegistration fallback = new EventRegistration();
-            fallback.setId("er_" + System.currentTimeMillis());
-            fallback.setEventId(id);
-            fallback.setStudentId(targetStudentId);
-            fallback.setRegisteredAt(LocalDateTime.now());
-            return ResponseEntity.ok(new ApiResponse<>(fallback));
+        String resolvedId = studentId;
+        if ((resolvedId == null || resolvedId.trim().isEmpty()) && body != null) {
+            resolvedId = body.get("studentId");
         }
+        String targetStudentId = (resolvedId != null && !resolvedId.trim().isEmpty()) ? resolvedId : "s4";
+
+        EventRegistration registration = eventService.registerStudent(id, targetStudentId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new ApiResponse<>(registration));
     }
 
     @GetMapping("/{id}/registrations")

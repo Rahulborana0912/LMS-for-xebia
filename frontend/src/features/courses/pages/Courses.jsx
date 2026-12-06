@@ -15,6 +15,8 @@ export default function Courses() {
     courses,
     categories,
     loading,
+    loadError,
+    loadData,
     searchQuery,
     setSearch,
     activeTab,
@@ -84,6 +86,15 @@ export default function Courses() {
           categories={categories}
           filteredCount={filtered.length}
         />
+
+        {loadError && !loading && (
+          <div role="alert" className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <span>{loadError}</span>
+            <button type="button" onClick={loadData} className="shrink-0 rounded-lg bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800">
+              Retry
+            </button>
+          </div>
+        )}
 
         {viewMode === "grid" ? (
           <CoursesGridView

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   BarChart,
   Bar,
@@ -11,27 +11,37 @@ import {
 import dashboardService from "@/features/dashboard/services/dashboardService";
 
 export default function EnrollmentChart() {
-  const [period, setPeriod] = useState("Monthly");
   const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [autoRetryCount, setAutoRetryCount] = useState(0);
 
-  async function loadAnalytics() {
+  const loadAnalytics = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await dashboardService.getEnrollmentAnalytics(period);
-      setChartData(response || []);
+      setLoadError(false);
+      const response = await dashboardService.getEnrollmentAnalytics();
+      setChartData(Array.isArray(response) ? response : []);
     } catch (error) {
       console.error("Failed to load enrollment analytics:", error);
       setChartData([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     loadAnalytics();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period]);
+  }, [loadAnalytics, autoRetryCount]);
+
+  useEffect(() => {
+    if (!loadError || autoRetryCount >= 2) return undefined;
+    const timer = window.setTimeout(() => {
+      setAutoRetryCount((count) => count + 1);
+    }, 2500 * (autoRetryCount + 1));
+    return () => window.clearTimeout(timer);
+  }, [loadError, autoRetryCount]);
 
   return (
     <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 flex flex-col text-left">
@@ -39,28 +49,11 @@ export default function EnrollmentChart() {
       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
         <div>
           <h3 className="text-[13px] font-bold text-slate-900 tracking-tight">
-            Enrollment Analytics
+            Enrollments by Course
           </h3>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Tracking growth across all learning sectors
+            Current student assignments grouped by course
           </p>
-        </div>
-
-        {/* Toggle Buttons */}
-        <div className="bg-slate-100 p-0.5 rounded-lg flex gap-0.5">
-          {["Weekly", "Monthly"].map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border-none outline-none ${
-                period === p
-                  ? "bg-white text-[#6C1D5F] shadow-sm font-bold"
-                  : "text-slate-500 hover:text-slate-800 bg-transparent"
-              }`}
-            >
-              {p}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -73,10 +66,19 @@ export default function EnrollmentChart() {
             </p>
           </div>
         ) : chartData.length === 0 ? (
-          <div className="flex items-center justify-center h-[200px]">
-            <p className="text-xs text-slate-400 font-medium">
-              No analytics data available
+          <div className="flex flex-col items-center justify-center gap-2 h-[200px]">
+            <p className={`text-xs font-medium ${loadError ? "text-red-600" : "text-slate-400"}`}>
+              {loadError ? "Could not load analytics from the server." : "No analytics data available"}
             </p>
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => { setAutoRetryCount(0); loadAnalytics(); }}
+                className="rounded-md bg-[#6C1D5F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4A1E47]"
+              >
+                Retry
+              </button>
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
@@ -98,7 +100,7 @@ export default function EnrollmentChart() {
 
               {/* X Axis */}
               <XAxis
-                dataKey="month"
+                dataKey="label"
                 tick={{
                   fill: "#94a3b8",
                   fontSize: 10,

@@ -105,10 +105,7 @@ export default function EventDetail() {
 
   const getEventImageUrl = (url) => {
     if (!url) return "";
-    if (url.startsWith("/uploads/")) {
-      const backendHost = import.meta.env.VITE_API_URL?.replace("/api", "") || "http://localhost:8080";
-      return `${backendHost}${url}`;
-    }
+    // Keep uploads same-origin so they pass through the Vite /uploads proxy in preview.
     return url;
   };
 
