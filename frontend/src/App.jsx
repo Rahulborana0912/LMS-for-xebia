@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 const Login = lazy(() => import("@/features/auth/pages/Login"));
+const Landing = lazy(() => import("@/features/landing/pages/Landing"));
 
 // Manager features
 const ManagerLayout = lazy(() => import("@/app/layouts/ManagerLayout"));
@@ -117,7 +118,7 @@ function App() {
     <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center text-sm text-slate-500">Loading Xebia LMS…</div>}>
       <Routes>
       {/* Open the database-backed course catalog instead of the static marketing mockup. */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       
       {/* Manager Console routes */}
@@ -279,3 +280,4 @@ function PlaceholderPage({ title, description }) {
 }
 
 export default App;
+
