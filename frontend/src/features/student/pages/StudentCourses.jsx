@@ -25,7 +25,7 @@ export default function StudentCourses() {
     setLoadError("");
     try {
       // Use the same-origin Vite/API proxy so the preview browser never calls its own localhost.
-      const response = await fetch("/api/courses", {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/courses`, {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });
